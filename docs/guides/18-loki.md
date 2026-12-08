@@ -9,7 +9,7 @@
 | イメージ | `grafana/loki:3.1.1` |
 | コンテナ名 | `infra-loki` |
 | カテゴリ | 監視（ログ集約） |
-| profile | `loki` / `monitoring` / `all` |
+| profile | `loki` / `logging` / `monitoring` / `all` |
 | ホストポート | `3100`（`127.0.0.1` バインド） |
 | Web クライアント | なし（[Grafana](./17-grafana.md) から参照） |
 
@@ -111,9 +111,9 @@ logger.error("hello loki")  # Grafana の Explore で {app="demo"}
 - **全文インデックスではない**: Loki はラベル（`{app="demo"}`）で絞ってから本文を grep する設計。ラベル設計が検索性を左右する。ラベルの種類を増やしすぎない。
 - **閲覧は Grafana**: Loki 単体に UI はない。`--profile monitoring` で Grafana ごと起動する。
 - **`localhost` と `loki` の取り違え**: ホストのアプリは `localhost:3100`、コンテナ内は `loki:3100`。
-- **コンテナログを丸ごと集めたい場合**: Promtail / Grafana Alloy / Docker の loki ログドライバ等を別途使う（本テンプレは Loki 本体のみ）。
+- **コンテナログを丸ごと集めたい場合**: 同梱の [Fluentd](./20-fluentd.md) を使う（Docker の fluentd ログドライバ → Fluentd → Loki）。`--profile logging` で Fluentd + Loki + Grafana がまとめて起動する。Grafana Alloy 等の他のエージェントでもよい。
 
 ## 9. 参考リンク
 
 - 公式ドキュメント: https://grafana.com/docs/loki/latest/
-- 関連: [grafana](./17-grafana.md) / [prometheus](./16-prometheus.md) / [tempo](./19-tempo.md)
+- 関連: [grafana](./17-grafana.md) / [prometheus](./16-prometheus.md) / [tempo](./19-tempo.md) / [fluentd](./20-fluentd.md)

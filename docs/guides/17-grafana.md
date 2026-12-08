@@ -9,7 +9,7 @@
 | イメージ | `grafana/grafana:13.1.1` |
 | コンテナ名 | `infra-grafana` |
 | カテゴリ | 監視（可視化・ダッシュボード） |
-| profile | `grafana` / `monitoring` / `all` |
+| profile | `grafana` / `logging` / `monitoring` / `all` |
 | ホストポート | `3000`（`127.0.0.1` バインド） |
 | Web クライアント | Grafana 本体（http://localhost:3000） |
 
@@ -44,6 +44,7 @@ docker compose -f monitoring/grafana/compose.yaml up grafana   # 単独
 | `GRAFANA_PASSWORD` | `admin` | 管理者パスワード（`GF_SECURITY_ADMIN_PASSWORD`） |
 
 - データソースは `monitoring/grafana/provisioning/datasources/datasource.yml` で自動登録（Prometheus / Loki / Tempo）。コンテナ間のサービス名（`http://prometheus:9090` 等）で接続する。
+- ダッシュボードは `monitoring/grafana/provisioning/dashboards/` で自動登録（`infra-template` フォルダに「k6 Load Test」。[21 k6](./21-k6.md) 参照）。
 - データ（ダッシュボード等）は `infra-grafana-data` に永続化。
 
 ## 5. 使用例（データソースと探索）
@@ -82,7 +83,8 @@ datasources:
 ## 7. ダッシュボードの永続化
 
 - GUI で作ったダッシュボードは `infra-grafana-data` に保存され、再起動後も残る。
-- チームで共有・バージョン管理したい場合は、ダッシュボードを JSON でエクスポートし `provisioning/dashboards/` で配布する方式が定石（本テンプレは未設定＝任意で追加）。
+- チームで共有・バージョン管理したい場合は、ダッシュボードを JSON でエクスポートし `provisioning/dashboards/` で配布する方式が定石。本テンプレでは `provisioning/dashboards/dashboards.yml`（読み込み設定）+ `provisioning/dashboards/json/*.json`（本体）の構成で、k6 用ダッシュボードを配布している。JSON を `json/` に追加すれば同じ仕組みで自動登録される。
+- ⚠ プロビジョニングされたダッシュボードは UI で保存しても、Grafana 再起動時にファイルの内容へ戻る。残したい変更は JSON をエクスポートしてファイルに反映する。
 
 ## 8. つまずきポイント・Tips
 

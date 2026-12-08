@@ -1,0 +1,11 @@
+# Grafana ダッシュボード自動プロビジョニング — json/ 配下の *.json を起動時に読み込む。
+# 現在は k6 負荷試験の結果表示用ダッシュボード（json/k6-load-test.json）のみ。
+apiVersion: 1
+providers:
+  - name: infra-template
+    folder: infra-template
+    type: file
+    # UI での編集を許可する（保存しても再起動時にファイルの内容へ戻る点に注意）。
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

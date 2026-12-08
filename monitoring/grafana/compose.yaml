@@ -1,11 +1,11 @@
 # Grafana — 単独起動: docker compose -f monitoring/grafana/compose.yaml up grafana
 # http://localhost:3000  ログインは .env の GF_SECURITY_ADMIN_*。
-# 起動時に provisioning/ から Prometheus データソースを自動登録する。
+# 起動時に provisioning/ からデータソース（Prometheus/Loki/Tempo）と k6 ダッシュボードを自動登録する。
 services:
   grafana:
     image: grafana/grafana:13.1.1
     container_name: infra-grafana
-    profiles: [grafana, monitoring, all]
+    profiles: [grafana, logging, monitoring, all]
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}

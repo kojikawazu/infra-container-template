@@ -17,7 +17,13 @@ check() { # check <説明> <expected> <actual>
   fi
 }
 svc_count() { docker compose --profile "$1" config --services 2>/dev/null | sed '/^$/d' | wc -l | tr -d ' '; }
-has_svc() { docker compose --profile "$1" config --services 2>/dev/null | grep -qx "$2" && echo yes || echo no; }
+# 出力を変数に受けてから照合する。`docker compose ... | grep -q` だと grep が一致時点で読み取りを
+# やめ、pipefail 下で docker compose の SIGPIPE がパイプライン失敗となり「含まれる」を no と誤判定する。
+has_svc() {
+  local svcs
+  svcs="$(docker compose --profile "$1" config --services 2>/dev/null)"
+  grep -qx "$2" <<<"$svcs" && echo yes || echo no
+}
 
 echo "== 正常系: 全 compose がマージ・解決できる =="
 if docker compose --profile all config >/dev/null 2>&1; then
@@ -33,11 +39,13 @@ check "profile=nosql"      4  "$(svc_count nosql)"
 check "profile=storage"    1  "$(svc_count storage)"
 check "profile=messaging"  3  "$(svc_count messaging)"
 check "profile=emulator"   2  "$(svc_count emulator)"
-check "profile=monitoring" 4  "$(svc_count monitoring)"
+check "profile=monitoring" 5  "$(svc_count monitoring)"
+check "profile=logging"    3  "$(svc_count logging)"
+check "profile=k6"         1  "$(svc_count k6)"
 check "profile=search"     2  "$(svc_count search)"
 check "profile=vector"     1  "$(svc_count vector)"
 check "profile=mailpit"    1  "$(svc_count mailpit)"
-check "profile=all"        25 "$(svc_count all)"
+check "profile=all"        26 "$(svc_count all)"
 
 echo "== 正常系: 新規サービスが正しい profile に含まれる =="
 check "pgvector in vector"               yes "$(has_svc vector pgvector)"
@@ -46,9 +54,18 @@ check "loki in monitoring"               yes "$(has_svc monitoring loki)"
 check "tempo in monitoring"              yes "$(has_svc monitoring tempo)"
 check "opensearch in search"             yes "$(has_svc search opensearch)"
 check "opensearch-dashboards in search"  yes "$(has_svc search opensearch-dashboards)"
+check "fluentd in monitoring"            yes "$(has_svc monitoring fluentd)"
+check "fluentd in logging"               yes "$(has_svc logging fluentd)"
+check "loki in logging"                  yes "$(has_svc logging loki)"
+check "grafana in logging"               yes "$(has_svc logging grafana)"
+check "k6 in k6"                         yes "$(has_svc k6 k6)"
 
 echo "== 準正常系: profile 未指定では何も起動しない（意図的な選択を強制）=="
 check "no profile -> 0 services" 0 "$(docker compose config --services 2>/dev/null | sed '/^$/d' | wc -l | tr -d ' ')"
+
+echo "== 準正常系: ワンショットの k6 はまとめ起動に含まれない（意図しない負荷試験を防ぐ）=="
+check "k6 not in all"        no "$(has_svc all k6)"
+check "k6 not in monitoring" no "$(has_svc monitoring k6)"
 
 echo "== 異常系: 未知の profile は 0 サービス（安全に空集合）=="
 check "unknown profile -> 0 services" 0 "$(svc_count no-such-profile)"
@@ -60,6 +77,22 @@ check "mutable image tags" 0 \
   "$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:.*:(latest|[0-9]{4}-latest)$' | wc -l | tr -d ' ')"
 check "untagged images" 0 \
   "$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:\s*[^:]+$' | wc -l | tr -d ' ')"
+
+echo "== 異常系: 新規サービスのホストポートが loopback 以外に公開されていない =="
+# 公開ポート数（published）と 127.0.0.1 バインド数が一致しなければ、0.0.0.0 公開が混入している。
+fluentd_cfg="$(docker compose --profile fluentd config fluentd 2>/dev/null)"
+fluentd_published="$(printf '%s\n' "$fluentd_cfg" | grep -cE '^\s+published:')"
+# 設定の解決に失敗すると両方 0 になり一致してしまうため、公開ポートがあること自体も確かめる。
+check "fluentd has published ports" yes "$([ "$fluentd_published" -gt 0 ] && echo yes || echo no)"
+check "fluentd ports bound to 127.0.0.1" "$fluentd_published" \
+  "$(printf '%s\n' "$fluentd_cfg" | grep -cE '^\s+host_ip: 127\.0\.0\.1$')"
+check "k6 publishes no host ports" 0 \
+  "$(docker compose --profile k6 config k6 2>/dev/null | grep -cE '^\s+published:')"
+
+echo "== 異常系: k6 の送信先 Prometheus が remote write を受信できる =="
+# 受信口が無効だと k6 の送信は 404 で失敗し、試験は成功したように見えて結果だけ欠落する。
+check "prometheus remote write receiver" 1 \
+  "$(docker compose --profile prometheus config prometheus 2>/dev/null | grep -c -- '--web.enable-remote-write-receiver')"
 
 echo
 echo "結果: PASS=$pass FAIL=$fail"

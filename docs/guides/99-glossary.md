@@ -16,7 +16,7 @@
 | **コンテナ（container）** | イメージを起動した実行中のプロセス。イメージ 1 つから複数起動できる。 | `docker compose ps` で一覧できる。 |
 | **タグ（tag）** | イメージのバージョン識別子（`postgres:16.4` の `16.4`）。 | `latest` は中身が黙って変わるため使用禁止。 |
 | **サービス（service）** | Compose が管理するコンテナの定義単位。サービス名は同一ネットワーク内の**ホスト名**にもなる。 | `postgres`, `kafka`, `grafana` など。コンテナ間接続は `postgres:5432` のようにサービス名で行う。 |
-| **profile** | Compose の起動対象を絞る仕組み。profile を指定しない限り、その定義は起動しない。 | 本テンプレは profile 未指定では何も起動しない設計。`docker compose --profile postgres up -d` / `make up p=postgres`。`sql` / `nosql` / `messaging` / `monitoring` / `search` / `emulator` / `all` のまとめ起動もある。 |
+| **profile** | Compose の起動対象を絞る仕組み。profile を指定しない限り、その定義は起動しない。 | 本テンプレは profile 未指定では何も起動しない設計。`docker compose --profile postgres up -d` / `make up p=postgres`。`sql` / `nosql` / `messaging` / `monitoring` / `logging` / `search` / `emulator` / `all` のまとめ起動もある（ワンショットの k6 は `all` に含めない）。 |
 | **ネットワーク（network）** | コンテナ同士が通信する仮想 LAN。同一ネットワーク内ではサービス名で名前解決できる。 | 共通ネットワーク `infra-net`。⚠ コンテナ内から `localhost` を指定すると「自分自身」を指すため接続できない（最頻出のミス）。 |
 | **ポートマッピング** | ホストのポートをコンテナのポートへ転送する設定（`127.0.0.1:5432:5432`）。 | 左が**ホスト側**、右が**コンテナ側**。ホスト PC からは `localhost:<ホスト側ポート>` で接続する。 |
 | **バインドアドレス** | ポートを公開する範囲。`127.0.0.1` は自ホストのみ、`0.0.0.0` は同一 LAN からも到達可能。 | 既定は `127.0.0.1` バインド。広げる場合は理由を PR に明記し [06 セキュリティ仕様書](../06-security-specification.md) を同一 PR で更新する。 |
@@ -89,7 +89,7 @@
 | **SMTP** | メール送信のプロトコル。 | [12 Mailpit](./12-mailpit.md) |
 | **メールキャッチャー** | 送信メールを実際には配送せず受け止めて表示する開発用ツール。 | Mailpit（SMTP `:1025` / UI `:8025`） |
 
-### 検索 / 監視
+### 検索 / 監視 / 負荷試験
 
 | 用語 | 意味 | 関連ガイド |
 |------|------|-----------|
@@ -107,6 +107,18 @@
 | **スパン（span）／トレース ID** | トレースを構成する 1 区間と、リクエスト全体を束ねる ID。 | [19 Tempo](./19-tempo.md) |
 | **OTLP** | OpenTelemetry の標準送信プロトコル。gRPC `:4317` / HTTP `:4318`。 | [19 Tempo](./19-tempo.md) |
 | **OpenTelemetry (OTel)** | メトリクス・ログ・トレースの収集仕様と SDK の標準規格。 | [19 Tempo](./19-tempo.md) |
+| **ログコレクタ / ログ転送** | 各所のログを受け取り、加工して保存先へ送る「配管」役のコンポーネント。 | [20 Fluentd](./20-fluentd.md) |
+| **タグ（Fluentd）** | Fluentd がイベントの振り分けに使う名前（`demo.app` など）。`<match>` / `<filter>` のパターンで照合する。 | [20 Fluentd](./20-fluentd.md)（Loki では `fluentd_tag` ラベルになる） |
+| **forward プロトコル** | Fluentd 間・ロガーから Fluentd への標準送信プロトコル。`:24224`。 | [20 Fluentd](./20-fluentd.md) |
+| **ログドライバ（Docker）** | コンテナの標準出力をどこへ送るかを決める Docker の仕組み。送信するのは Docker デーモン。 | `logging.driver: fluentd`（[20 Fluentd](./20-fluentd.md)） |
+| **バッファ（Fluentd）** | 出力先へ送る前にログを溜める領域。送信失敗時の再送にも使う。 | 本テンプレはメモリのみ（再起動で未送信分は消える） |
+| **remote write** | 監視対象側から Prometheus へメトリクスを push する API（`/api/v1/write`）。 | k6 → Prometheus（[16 Prometheus](./16-prometheus.md) / [21 k6](./21-k6.md)） |
+| **負荷試験（load test）** | 想定の同時アクセスを再現し、応答時間・スループット・失敗率を測る試験。 | [21 k6](./21-k6.md) |
+| **VU（仮想ユーザー）** | k6 でスクリプトを並行実行する単位。VU 数 ≒ 同時接続数。 | [21 k6](./21-k6.md) |
+| **RPS / スループット** | 1 秒あたりのリクエスト数。システムが捌ける量の指標。 | [21 k6](./21-k6.md) |
+| **パーセンタイル（p95 / p99）** | 値を小さい順に並べたときの 95% / 99% 地点。平均より「遅いユーザーの体感」を表す。 | [21 k6](./21-k6.md) |
+| **しきい値（threshold）** | k6 で合否を決める条件（例: `p(95)<500`）。満たさないと終了コード 99。 | [21 k6](./21-k6.md) |
+| **ワンショットジョブ** | 常駐せず、処理が終わったら終了するコンテナ。`docker compose run --rm` で実行する。 | k6（`all` profile に含めない） |
 
 ---
 

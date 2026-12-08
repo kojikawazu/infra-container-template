@@ -1,4 +1,4 @@
-# ルート compose: include で全DB・全クライアントを束ねる。
+# ルート compose: include で全DB・全クライアント・ツールを束ねる。
 # 起動は profile で選択する（profile 未指定では何も起動しない = 意図的な選択を強制）。
 #
 #   docker compose --profile postgres up -d   # Postgres + Adminer
@@ -7,11 +7,13 @@
 #   docker compose --profile storage up -d     # MinIO
 #   docker compose --profile messaging up -d   # Kafka + Kafka UI + RabbitMQ
 #   docker compose --profile emulator up -d    # BigQuery / LocalStack
-#   docker compose --profile monitoring up -d  # Prometheus + Grafana + Loki + Tempo
+#   docker compose --profile monitoring up -d  # Prometheus + Grafana + Loki + Tempo + Fluentd
+#   docker compose --profile logging up -d     # Fluentd + Loki + Grafana (ログ経路のみ)
 #   docker compose --profile search up -d      # OpenSearch + Dashboards
 #   docker compose --profile vector up -d      # pgvector
 #   docker compose --profile mailpit up -d     # Mailpit (メール送信テスト)
-#   docker compose --profile all up -d         # 全部
+#   docker compose --profile all up -d         # 全部（ワンショットの k6 は除く）
+#   make k6 s=sample.js                        # k6 負荷試験（結果は Prometheus → Grafana）
 #
 # 個別 compose として起動する場合（ルートから）:
 #   docker compose -f databases/mysql/compose.yaml up mysql
@@ -37,6 +39,8 @@ include:
   - monitoring/grafana/compose.yaml
   - monitoring/loki/compose.yaml
   - monitoring/tempo/compose.yaml
+  - monitoring/fluentd/compose.yaml
+  - tools/k6/compose.yaml
   - clients/adminer/compose.yaml
   - clients/mongo-express/compose.yaml
   - clients/dynamodb-admin/compose.yaml

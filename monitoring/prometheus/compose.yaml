@@ -1,5 +1,6 @@
 # Prometheus — 単独起動: docker compose -f monitoring/prometheus/compose.yaml up prometheus
 # http://localhost:9090  スクレイプ設定は ./prometheus.yml を編集する。
+# k6 などからの remote write（push）も受け付ける: http://prometheus:9090/api/v1/write
 services:
   prometheus:
     image: prom/prometheus:v3.13.2
@@ -8,6 +9,10 @@ services:
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
+      # remote write の受信口（POST /api/v1/write）を有効化する。k6 の結果を push で受け取るため。
+      # Prometheus は既定では pull（scrape）専用で、この指定が無いと k6 の送信は 404 で失敗する。
+      # ⚠ 受信口に認証は無い（loopback バインドで露出を絞る前提。docs/06 参照）。
+      - "--web.enable-remote-write-receiver"
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:

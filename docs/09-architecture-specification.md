@@ -24,7 +24,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 - **compose 分割**: 各 DB / クライアントを `databases/<db>/compose.yaml` `clients/<name>/compose.yaml` に独立記述。
 - **集約**: ルート `compose.yaml` が `include` で全ファイルを束ねる（単一composeと個別composeを二重管理なしで両立）。
 - **共有ネットワーク**: 全 compose が `name: infra-net` を明示宣言。Docker ネットワーク名はグローバルなため、どの起動方法でも同一ネットワークに合流する（`docker network create` の事前作成は不要）。
-- **profile による選択起動**: 各サービスに DB 単位（`mysql` 等）＋グループ（`sql` / `nosql` / `all`）の profile を付与。profile 未指定では何も起動しない。
+- **profile による選択起動**: 各サービスに DB 単位（`mysql` 等）＋グループ（`sql` / `nosql` / `monitoring` / `logging` / `all` 等）の profile を付与。profile 未指定では何も起動しない。ワンショットのツール（k6）は `all` に含めない。
 - **永続化**: 各 DB は名前付きボリューム（`infra-<db>-data`）に永続化。
 
 ## 技術スタック
@@ -50,6 +50,8 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | Grafana | `grafana/grafana:13.1.1` |
 | Loki | `grafana/loki:3.1.1` |
 | Tempo | `grafana/tempo:2.6.1` |
+| Fluentd | `infra-fluentd:v1.20.1-loki1.3.0`（`fluent/fluentd:v1.20.1-debian-1.3` + `fluent-plugin-grafana-loki` 1.3.0 をローカルビルド。公式 Loki プラグイン同梱イメージは amd64 専用のため） |
+| k6 | `grafana/k6:2.4.0` |
 | Adminer | `adminer:5.5.0` |
 | Mongo Express | `mongo-express:1.0.2` |
 | dynamodb-admin | `aaronshaf/dynamodb-admin:5.3.4` |
@@ -57,7 +59,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | Kafka UI | `provectuslabs/kafka-ui:v0.7.2` |
 | OpenSearch Dashboards | `opensearchproject/opensearch-dashboards:2.17.1` |
 
-> OpenSearch / MinIO / Kafka / Mailpit / Loki / Tempo / BigQuery emulator / LocalStack はローカル動作の OSS・エミュレータで、実クラウドに接続せず課金は発生しない（OpenSearch は Apache-2.0、LocalStack は無料の Community 版）。
+> OpenSearch / MinIO / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はローカル動作の OSS・エミュレータで、実クラウドに接続せず課金は発生しない（OpenSearch は Apache-2.0、LocalStack は無料の Community 版）。
 
 オーケストレーション: Docker Compose v2.20+（`include` 機能）。
 
@@ -68,6 +70,8 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 - 認証情報・ポートは `.env`（`.env.example` をコピー）で集中管理。`.env` は Git 管理外。
 - **ホストポートは全サービス `127.0.0.1` バインド**。`localhost` からの接続は不変で、同一LAN上の他端末からはアクセス不可（詳細は docs/06）。
 - **可観測性 (Observability)**: メトリクス(Prometheus) / ログ(Loki) / トレース(Tempo) の3本柱を Grafana に集約。データソースは起動時に自動プロビジョニング。アプリは OTLP(4317/4318) で Tempo にトレースを送れる。
+- **ログ収集**: Fluentd が forward(24224) / HTTP(9880) でログを受け、Loki へ push する（`job="fluentd"`・`fluentd_tag` ラベル）。`logging` profile で Fluentd + Loki + Grafana のログ経路のみを起動できる。バッファはメモリのみ（永続化なし）。
+- **負荷試験（tools/）**: k6 はワンショットのジョブとして `tools/k6/` に置き、`make k6`（`docker compose run --rm`）で実行する。結果は Prometheus へ remote write（受信口 `--web.enable-remote-write-receiver`）し、Grafana にプロビジョニングした「k6 Load Test」ダッシュボードで見る。常駐しないため `all` profile には含めない。
 - **役割分離**: ベクトル検索は通常 postgres と別コンテナ(`pgvector`・ポート5433)に分離し、業務DBと資源/責務を混在させない。
 
 ## デプロイ / CI-CD
@@ -103,5 +107,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | Grafana | 3000 |
 | Loki | 3100 |
 | Tempo HTTP / OTLP gRPC / OTLP HTTP | 3200 / 4317 / 4318 |
+| Fluentd forward (TCP/UDP) / HTTP | 24224 / 9880 |
+| k6 | —（送信側のためホストポートなし） |
 
 > 全ポートはホスト側 `127.0.0.1` にバインドする（例: `127.0.0.1:5432:5432`）。

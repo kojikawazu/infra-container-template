@@ -1,0 +1,36 @@
+# k6 (負荷試験) — 推奨: make k6 s=sample.js（Prometheus/Grafana を起動してから実行し、終了後にコンテナを削除）
+#   直接実行: docker compose --profile k6 run --rm k6 run /scripts/sample.js
+# 結果は Prometheus に remote write し、Grafana の「k6 Load Test」ダッシュボードで見る（自動登録済み）。
+#
+# ⚠ k6 は「起動して試験が終わったら終了する」ワンショットのジョブ。常駐サービスではないため
+#   `all` profile には含めない（make up p=all のたびに負荷試験が走るのを防ぐ）。
+services:
+  k6:
+    image: grafana/k6:2.4.0
+    # container_name は付けない。`docker compose run` は実行ごとに別名のコンテナを作るため、
+    # 固定名にすると同時実行や前回の残骸と衝突する。
+    profiles: [k6]
+    command: ["run", "/scripts/sample.js"]
+    environment:
+      # K6_OUT = `k6 run -o ...` と同じ。どの起動方法でも remote write されるよう環境変数で渡す。
+      # ⚠ k6 v2.4.0 で非推奨（v3 で削除予定・実行時に警告が出る）。移行先は opentelemetry 出力
+      #   （docs/guides/21-k6.md「つまずきポイント」参照）。
+      K6_OUT: experimental-prometheus-rw
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      # Trend（応答時間など）は分布のため、そのままでは送れない。送る統計値を列挙する。
+      # → Prometheus 上では k6_http_req_duration_p95 のようなメトリクス名になる（単位は秒）。
+      K6_PROMETHEUS_RW_TREND_STATS: "p(95),p(99),avg,min,max"
+      K6_PROMETHEUS_RW_PUSH_INTERVAL: 5s
+      # サンプルスクリプトの試験対象。既定は外部に依存しない Prometheus のヘルスチェック。
+      TARGET_URL: ${K6_TARGET_URL:-http://prometheus:9090/-/healthy}
+    volumes:
+      - ./scripts:/scripts:ro
+    # Linux の Docker Engine でも host.docker.internal でホスト PC のアプリを狙えるようにする
+    # （Docker Desktop は既定で解決できるため不要だが、書いても害はない）。
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [infra-net]
+
+networks:
+  infra-net:
+    name: infra-net

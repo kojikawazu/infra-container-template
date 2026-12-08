@@ -25,6 +25,8 @@
 - ローカル開発のため通信は基本 PLAINTEXT（TLS なし）。loopback バインドで通信経路をホスト内に閉じる。
 - **OpenSearch**: 開発容易性のためセキュリティプラグインを無効化（HTTP・認証なし）。本番では TLS + 認証を必須化すること。
 - **Kafka**: 開発用に PLAINTEXT リスナー。LAN へ公開する場合は SASL_PLAINTEXT 等で認証を付与する。
+- **Prometheus の remote write 受信**: k6 の結果を受け取るため `--web.enable-remote-write-receiver` を有効化している。受信口（`/api/v1/write`）に認証は無く、到達できる者は任意のメトリクスを書き込める。loopback バインドで露出をホスト内に限定している。本番では受信口を無効化するか、認証付きリバースプロキシ（または Prometheus の `--web.config.file` による Basic 認証 + TLS）の背後に置く。
+- **Fluentd の入力（forward 24224 / HTTP 9880）**: 開発用に認証・TLS なしで受け付ける。到達できる者は任意のログを Loki に投入できる。loopback バインドで露出を限定している。本番では forward に `<security>`（shared_key 認証）と `<transport tls>` を設定し、HTTP 入力は不要なら無効化する。
 - シークレット・鍵ファイル・大容量バイナリはコミットしない（`.gitignore` で `.env*` を除外）。
 
 ## 脆弱性対策
