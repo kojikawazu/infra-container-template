@@ -5,7 +5,7 @@ services:
   loki:
     image: grafana/loki:3.1.1
     container_name: infra-loki
-    profiles: [loki, monitoring, all]
+    profiles: [loki, logging, monitoring, all]
     command: ["-config.file=/etc/loki/local-config.yaml"]
     ports:
       - "127.0.0.1:${LOKI_PORT:-3100}:3100"

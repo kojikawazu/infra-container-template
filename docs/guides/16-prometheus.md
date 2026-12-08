@@ -43,6 +43,7 @@ docker compose -f monitoring/prometheus/compose.yaml up prometheus   # 単独
 | `PROMETHEUS_PORT` | `9090` | Web UI / API ポート |
 
 - scrape 設定は `monitoring/prometheus/prometheus.yml` を編集する（既定では Prometheus 自身のみ監視）。
+- **remote write 受信口**（`POST http://prometheus:9090/api/v1/write`）を有効化済み（`--web.enable-remote-write-receiver`）。[k6](./21-k6.md) の結果はここへ push される。
 - データは `infra-prometheus-data` に永続化。
 
 ## 5. 使用例（scrape 設定 / PromQL）
@@ -109,6 +110,7 @@ while True:
 ## 8. つまずきポイント・Tips
 
 - **プル型である**: アプリが Prometheus に送るのではなく、Prometheus がアプリの `/metrics` を取りに来る。アプリ側はエンドポイントを公開するだけ。
+- **例外: 短命なジョブは push**: 数十秒で終わる負荷試験（[k6](./21-k6.md)）は scrape される前に終わってしまうため、remote write で Prometheus へ push する。受信口に認証は無いので、ポートを LAN へ公開しないこと（[06 セキュリティ仕様書](../06-security-specification.md)）。
 - **ターゲットはサービス名で**: `prometheus.yml` のターゲットは `infra-net` 上のサービス名（`my-app:8080`）。`localhost` ではない。
 - **scrape 反映には設定リロード**: `prometheus.yml` を変えたらコンテナ再起動（または `/-/reload`）。
 - **可視化は Grafana で**: Prometheus UI は確認用。ダッシュボードは [Grafana](./17-grafana.md)。
@@ -116,4 +118,4 @@ while True:
 ## 9. 参考リンク
 
 - 公式ドキュメント: https://prometheus.io/docs/
-- 関連: [grafana](./17-grafana.md) / [loki](./18-loki.md) / [tempo](./19-tempo.md)
+- 関連: [grafana](./17-grafana.md) / [loki](./18-loki.md) / [tempo](./19-tempo.md) / [k6](./21-k6.md)

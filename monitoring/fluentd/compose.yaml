@@ -1,0 +1,32 @@
+# Fluentd (ログ収集・転送) — 単独起動: docker compose -f monitoring/fluentd/compose.yaml up fluentd
+# 受け口: forward 24224（アプリ / Docker の fluentd ログドライバ）・HTTP 9880（curl 確認用）
+# 受け取ったログは Loki (http://loki:3100) に送り、Grafana の Explore で {job="fluentd"} として見る。
+# 初回はイメージをビルドする（./Dockerfile。Loki 出力プラグイン入り）。
+services:
+  fluentd:
+    build: .
+    # build したイメージに付ける名前。バージョンを含め、可変タグ（latest）を避ける。
+    image: infra-fluentd:v1.20.1-loki1.3.0
+    container_name: infra-fluentd
+    profiles: [fluentd, logging, monitoring, all]
+    ports:
+      - "127.0.0.1:${FLUENTD_FORWARD_PORT:-24224}:24224"
+      - "127.0.0.1:${FLUENTD_FORWARD_PORT:-24224}:24224/udp"
+      - "127.0.0.1:${FLUENTD_HTTP_PORT:-9880}:9880"
+    volumes:
+      - ./fluent.conf:/fluentd/etc/fluent.conf:ro
+    networks: [infra-net]
+    # depends_on: loki は付けない（単独起動できるようにするため）。
+    # Loki が未起動でも Fluentd はバッファに溜めて再送するので、起動順に依存しない。
+    restart: unless-stopped
+    healthcheck:
+      # イメージに curl/wget が無いため、同梱の Ruby で monitor_agent に HTTP GET する。
+      test: ["CMD", "ruby", "-rnet/http", "-e", "exit Net::HTTP.get_response(URI('http://localhost:24220/api/plugins.json')).is_a?(Net::HTTPSuccess)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+networks:
+  infra-net:
+    name: infra-net

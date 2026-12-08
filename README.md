@@ -1,6 +1,6 @@
 # infra-container-template
 
-練習・検証・テンプレ用のインフラコンテナ群（RDB / NoSQL / KVS / ベクトルDB / メッセージング / 検索 / オブジェクトストレージ / 監視 / クラウドエミュレータ）と、各サービスを覗く Web クライアントを Docker Compose で一括管理するテンプレート。
+練習・検証・テンプレ用のインフラコンテナ群（RDB / NoSQL / KVS / ベクトルDB / メッセージング / 検索 / オブジェクトストレージ / 監視・ログ収集 / 負荷試験 / クラウドエミュレータ）と、各サービスを覗く Web クライアントを Docker Compose で一括管理するテンプレート。
 
 ## 概要
 
@@ -25,14 +25,16 @@
 | Kafka (9092) | Kafka UI → http://localhost:8082 | `kafka` `messaging` `all` |
 | RabbitMQ (5672) | 管理UI内蔵 → http://localhost:15672 | `rabbitmq` `messaging` `all` |
 | Mailpit (SMTP 1025) | http://localhost:8025 | `mailpit` `all` |
-| Prometheus (9090) | (Web UI 内蔵) | `prometheus` `monitoring` `all` |
-| Grafana (3000) | http://localhost:3000（データソース自動登録）| `grafana` `monitoring` `all` |
-| Loki (3100) | Grafana から参照（ログ）| `loki` `monitoring` `all` |
+| Prometheus (9090) | (Web UI 内蔵・remote write 受信あり) | `prometheus` `monitoring` `all` |
+| Grafana (3000) | http://localhost:3000（データソース・k6 ダッシュボード自動登録）| `grafana` `logging` `monitoring` `all` |
+| Loki (3100) | Grafana から参照（ログ）| `loki` `logging` `monitoring` `all` |
 | Tempo (3200 / OTLP 4317・4318) | Grafana から参照（トレース）| `tempo` `monitoring` `all` |
+| Fluentd (forward 24224 / HTTP 9880) | Grafana から参照（ログを Loki へ転送）| `fluentd` `logging` `monitoring` `all` |
+| k6（ワンショット・ホストポートなし） | Grafana「k6 Load Test」ダッシュボード（結果は Prometheus へ remote write）| `k6`（`all` に含まない） |
 | BigQuery emulator (REST 9050 / gRPC 9060) | — (クライアントライブラリ) | `bigquery` `emulator` `all` |
 | LocalStack / AWS (4566) | — (`aws --endpoint-url`) | `localstack` `emulator` `all` |
 
-> OpenSearch / MinIO / Kafka / Mailpit / Loki / Tempo / BigQuery emulator / LocalStack はすべて**ローカル動作の無料 OSS / エミュレータ**。実クラウドには接続せず課金は発生しない（OpenSearch は Apache-2.0、LocalStack は Community 版）。
+> OpenSearch / MinIO / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はすべて**ローカル動作の無料 OSS / エミュレータ**。実クラウドには接続せず課金は発生しない（OpenSearch は Apache-2.0、LocalStack は Community 版）。
 
 ## セットアップ
 
@@ -58,8 +60,9 @@ docker compose --profile mailpit up -d    # Mailpit (メール送信テスト)
 docker compose --profile search up -d     # OpenSearch + Dashboards
 docker compose --profile vector up -d     # pgvector
 docker compose --profile emulator up -d   # BigQuery / LocalStack
-docker compose --profile monitoring up -d # Prometheus + Grafana + Loki + Tempo
-docker compose --profile all up -d        # 全部
+docker compose --profile monitoring up -d # Prometheus + Grafana + Loki + Tempo + Fluentd
+docker compose --profile logging up -d    # Fluentd + Loki + Grafana（ログ経路のみ）
+docker compose --profile all up -d        # 全部（ワンショットの k6 は除く）
 
 docker compose --profile all down         # 停止＆削除（データは残る）
 docker compose --profile all down -v      # データごと完全削除
@@ -72,7 +75,22 @@ make up p=postgres   # = docker compose --profile postgres up -d
 make logs p=mysql    # ログ追従
 make ps              # 起動中一覧
 make clean           # データごと削除
+make k6              # k6 負荷試験（= make k6 s=sample.js）
 ```
+
+### 負荷試験（k6）
+
+k6 は常駐せず、試験が終わると終了するワンショットのジョブ。`make k6` が Prometheus / Grafana を起動してから試験を実行し、終了後にコンテナを削除する。
+
+```bash
+make k6                                              # tools/k6/scripts/sample.js を実行
+make k6 s=my-test.js                                 # tools/k6/scripts/my-test.js を実行
+K6_TARGET_URL=http://host.docker.internal:8080/ make k6   # ホスト PC のアプリを試験
+```
+
+結果は http://localhost:3000 の「k6 Load Test」ダッシュボード（`infra-template` フォルダ）で見る。詳しくは [docs/guides/21-k6.md](docs/guides/21-k6.md)。
+
+> Fluentd は初回起動時にイメージをビルドする（`monitoring/fluentd/Dockerfile`。Loki 出力プラグイン入り）。
 
 ### 個別 compose で単体起動
 
@@ -94,6 +112,7 @@ docker compose -f clients/adminer/compose.yaml up adminer
 | OpenSearch Dashboards | 自動接続 | 接続先 `http://opensearch:9200`（開発用にセキュリティ無効） |
 | pgvector | `pgvector` (5432) | アプリからは `pgvector:5432`、ホストからは `localhost:5433` |
 | Mailpit | SMTP `mailpit:1025` | アプリの SMTP 送信先に指定。受信は http://localhost:8025 |
+| Fluentd | forward `fluentd:24224` / HTTP `fluentd:9880` | 受け取ったログを Loki へ転送。Docker ログドライバからは `localhost:24224` |
 
 > コンテナ間はサービス名（`mysql` 等）で接続、ホスト PC からは `localhost:<ポート>` で接続する。
 
@@ -123,7 +142,8 @@ docker exec -it infra-mongodb mongosh -u root -p rootpass
 ├── mail/mailpit/             # メール送信テスト（SMTP受信→Web UI）
 ├── search/opensearch/        # 全文検索エンジン（Elasticsearch互換）
 ├── emulators/                # bigquery/  localstack/  クラウドエミュレータ
-├── monitoring/               # prometheus/  grafana/  loki/  tempo/  監視（自動プロビジョニング）
+├── monitoring/               # prometheus/  grafana/  loki/  tempo/  fluentd/  監視・ログ収集（自動プロビジョニング）
+├── tools/k6/                 # 負荷試験（ワンショット）・scripts/ に試験スクリプト
 ├── scripts/validate-compose.sh  # 構成検証テスト
 └── clients/
     └── adminer/  mongo-express/  dynamodb-admin/  redisinsight/  kafka-ui/  opensearch-dashboards/

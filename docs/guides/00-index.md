@@ -1,6 +1,6 @@
 # 学習ガイド一覧（コンテナ別）
 
-各コンテナの「概要 → 目的 → 起動 → 接続 → 使用例 → アプリ実装（CLI / TypeScript / Python）→ つまずき」を 1 サービス 1 ファイルでまとめた学習用ドキュメント。テンプレに収録された 19 サービスを対象とする。
+各コンテナの「概要 → 目的 → 起動 → 接続 → 使用例 → アプリ実装（CLI / TypeScript / Python）→ つまずき」を 1 サービス 1 ファイルでまとめた学習用ドキュメント。テンプレに収録された 21 サービスを対象とする。
 
 ## はじめに（全ガイド共通の原則）
 
@@ -55,10 +55,19 @@ docker compose --profile all down         # 停止（データは残る）
 
 | サービス | 用途 | profile | ホストポート | クライアント |
 |---------|------|---------|-------------|-------------|
-| [Prometheus](./16-prometheus.md) | メトリクス収集 | `prometheus` / `monitoring` | 9090 | 内蔵UI :9090 |
-| [Grafana](./17-grafana.md) | 可視化ダッシュボード | `grafana` / `monitoring` | 3000 | Grafana :3000 |
-| [Loki](./18-loki.md) | ログ集約 | `loki` / `monitoring` | 3100 | Grafana から参照 |
+| [Prometheus](./16-prometheus.md) | メトリクス収集（remote write 受信あり） | `prometheus` / `monitoring` | 9090 | 内蔵UI :9090 |
+| [Grafana](./17-grafana.md) | 可視化ダッシュボード | `grafana` / `logging` / `monitoring` | 3000 | Grafana :3000 |
+| [Loki](./18-loki.md) | ログ集約 | `loki` / `logging` / `monitoring` | 3100 | Grafana から参照 |
 | [Tempo](./19-tempo.md) | 分散トレース | `tempo` / `monitoring` | 3200 / 4317 / 4318 | Grafana から参照 |
+| [Fluentd](./20-fluentd.md) | ログ収集・転送（→ Loki） | `fluentd` / `logging` / `monitoring` | 24224 / 9880 | Grafana から参照 |
+
+> `logging` profile は Fluentd + Loki + Grafana（ログ経路のみ）を起動する。
+
+### Tools（ワンショット実行）
+
+| サービス | 用途 | profile | ホストポート | クライアント |
+|---------|------|---------|-------------|-------------|
+| [k6](./21-k6.md) | 負荷試験（結果 → Prometheus） | `k6`（`all` に含まない） | — | Grafana「k6 Load Test」 |
 
 ### 付録
 
@@ -66,7 +75,7 @@ docker compose --profile all down         # 停止（データは残る）
 |---------|------|
 | [用語集](./99-glossary.md) | 各ガイドに横断的に出てくる用語（Compose 基礎 / 運用一般 / サービス固有）の逆引き |
 
-> `all` profile は全サービスを起動する。各カテゴリの profile（`sql` / `nosql` / `messaging` / `monitoring` / `search` / `emulator`）でまとめ起動も可能。
+> `all` profile は全サービスを起動する（ワンショットの k6 は除く。`make k6` で実行）。各カテゴリの profile（`sql` / `nosql` / `messaging` / `monitoring` / `logging` / `search` / `emulator`）でまとめ起動も可能。
 
 ## 関連ドキュメント
 
