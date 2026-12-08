@@ -34,3 +34,4 @@
 - **LocalStack の `docker.sock` マウントは既定で無効**。マウントするとコンテナからホストの Docker を操作できる（実質ホスト権限＝コンテナエスケープ/ホストRCE 相当）ため、Lambda 実行が必要なときだけ opt-in する。
 - **DynamoDB Local は `user: root`** で動作（named volume への書き込み権限確保のため）。privileged でもホストマウントでもなく、ポートは loopback のため影響は限定的。非 root 化するには volume の chown（init コンテナ等）が必要。
 - イメージはバージョンタグでピン留めできるものは固定（再現性・既知脆弱性の回避）。
+- **上流が開発を終了したイメージは置き換える**。固定タグでも配布元が消えると取得できなくなり、脆弱性修正も届かない。例: MinIO は上流 archive・公式イメージ取得不能かつ CVE-2025-62506（High）の修正版が入手できないため、RustFS（`rustfs/rustfs`、Apache-2.0、非 root 実行）に置き換えた。

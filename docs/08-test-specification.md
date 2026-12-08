@@ -15,12 +15,14 @@
 |------|--------|
 | 正常系 | 全 compose が `--profile all` でマージ・解決できる |
 | 正常系 | 各 profile が期待サービス数を選択する（postgres=2, sql=5, monitoring=5, logging=3, k6=1, search=2, all=26 等） |
-| 正常系 | 新規サービス（pgvector / mailpit / loki / tempo / opensearch / opensearch-dashboards / fluentd / k6）が正しい profile に含まれる |
+| 正常系 | 新規サービス（pgvector / mailpit / loki / tempo / opensearch / opensearch-dashboards / fluentd / k6 / rustfs）が正しい profile に含まれる |
 | 準正常系 | ワンショットの k6 は `all` / `monitoring` に含まれない（まとめ起動で意図しない負荷試験が走らないことの証明） |
 | 準正常系 | profile 未指定では 0 サービス（意図的な選択を強制する仕様の証明） |
 | 異常系 | 未知の profile を指定しても 0 サービス（安全に空集合を返す） |
 | 異常系 | 可変タグ（`latest` 等）・タグなしのイメージが混入していない |
-| 異常系 | 新規サービス（fluentd）の公開ポートがすべて `127.0.0.1` バインド、k6 はホストポートを公開しない |
+| 異常系 | 新規・置換サービス（fluentd / rustfs）の公開ポートがすべて `127.0.0.1` バインド、k6 はホストポートを公開しない |
+| 異常系 | 取得不能になった `minio/minio` イメージが残っていない（1 つでも残ると `--profile all` が起動できない） |
+| 異常系 | RustFS を `user: root` で動かしていない（イメージ既定の非 root ユーザーを使う） |
 | 異常系 | Prometheus の remote write 受信口が有効（無効だと k6 の結果が黙って欠落する） |
 
 > 比率の目安（正常系1 : 異常系2）は業務ロジック向けの指針。構成検証では意味のある異常系が限られるため、network/volume の存在確認など正常系が主となる。

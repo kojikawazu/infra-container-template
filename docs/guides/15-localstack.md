@@ -104,9 +104,9 @@ print(sqs.receive_message(QueueUrl=url).get("Messages"))
 - **`SERVICES` に含めたものだけ使える**: 既定は `s3,sqs,sns,dynamodb`。他サービスは `.env` の `LOCALSTACK_SERVICES` に追加する。
 - **Lambda は docker.sock が必要（既定無効）**: ⚠ Lambda 実行にはコンテナからホストの Docker を操作する `docker.sock` マウントが必要。これは**実質ホスト権限**になるため compose で既定無効。必要時のみ opt-in する（[docs/06](../06-security-specification.md)）。
 - **3系にピン留め**: `:latest`(4系以降) は無料でも `LOCALSTACK_AUTH_TOKEN`（無料登録）が必須。サインアップ不要にするため 3 系固定。
-- **S3 は `forcePathStyle: true`**: MinIO と同様、パス形式が必要。
+- **S3 は `forcePathStyle: true`**: RustFS と同様、パス形式が必要。
 
 ## 9. 参考リンク
 
 - 公式ドキュメント: https://docs.localstack.cloud/
-- 関連: [dynamodb ガイド](./07-dynamodb.md) / [minio ガイド](./09-minio.md) / [セキュリティ仕様書](../06-security-specification.md)
+- 関連: [dynamodb ガイド](./07-dynamodb.md) / [rustfs ガイド](./09-rustfs.md) / [セキュリティ仕様書](../06-security-specification.md)
