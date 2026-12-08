@@ -59,6 +59,8 @@ check "fluentd in logging"               yes "$(has_svc logging fluentd)"
 check "loki in logging"                  yes "$(has_svc logging loki)"
 check "grafana in logging"               yes "$(has_svc logging grafana)"
 check "k6 in k6"                         yes "$(has_svc k6 k6)"
+check "rustfs in storage"                yes "$(has_svc storage rustfs)"
+check "rustfs in rustfs"                 yes "$(has_svc rustfs rustfs)"
 
 echo "== 準正常系: profile 未指定では何も起動しない（意図的な選択を強制）=="
 check "no profile -> 0 services" 0 "$(docker compose config --services 2>/dev/null | sed '/^$/d' | wc -l | tr -d ' ')"
@@ -78,16 +80,30 @@ check "mutable image tags" 0 \
 check "untagged images" 0 \
   "$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:\s*[^:]+$' | wc -l | tr -d ' ')"
 
-echo "== 異常系: 新規サービスのホストポートが loopback 以外に公開されていない =="
+echo "== 異常系: 新規・置換サービスのホストポートが loopback 以外に公開されていない =="
 # 公開ポート数（published）と 127.0.0.1 バインド数が一致しなければ、0.0.0.0 公開が混入している。
-fluentd_cfg="$(docker compose --profile fluentd config fluentd 2>/dev/null)"
-fluentd_published="$(printf '%s\n' "$fluentd_cfg" | grep -cE '^\s+published:')"
-# 設定の解決に失敗すると両方 0 になり一致してしまうため、公開ポートがあること自体も確かめる。
-check "fluentd has published ports" yes "$([ "$fluentd_published" -gt 0 ] && echo yes || echo no)"
-check "fluentd ports bound to 127.0.0.1" "$fluentd_published" \
-  "$(printf '%s\n' "$fluentd_cfg" | grep -cE '^\s+host_ip: 127\.0\.0\.1$')"
+check_loopback_ports() { # check_loopback_ports <service>
+  local cfg published
+  cfg="$(docker compose --profile "$1" config "$1" 2>/dev/null)"
+  published="$(printf '%s\n' "$cfg" | grep -cE '^\s+published:')"
+  # 設定の解決に失敗すると両方 0 になり一致してしまうため、公開ポートがあること自体も確かめる。
+  check "$1 has published ports" yes "$([ "$published" -gt 0 ] && echo yes || echo no)"
+  check "$1 ports bound to 127.0.0.1" "$published" \
+    "$(printf '%s\n' "$cfg" | grep -cE '^\s+host_ip: 127\.0\.0\.1$')"
+}
+check_loopback_ports fluentd
+check_loopback_ports rustfs
 check "k6 publishes no host ports" 0 \
   "$(docker compose --profile k6 config k6 2>/dev/null | grep -cE '^\s+published:')"
+
+echo "== 異常系: 取得できなくなった MinIO イメージが残っていない（#14）=="
+# minio/minio は上流 archive により公式イメージが取得不能。1 つでも残ると --profile all が起動できない。
+check "no minio/minio image" 0 \
+  "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*(quay\.io/)?minio/minio:')"
+
+echo "== 異常系: RustFS を root で動かしていない（イメージ既定の非 root ユーザーを使う）=="
+check "rustfs runs as non-root" 0 \
+  "$(docker compose --profile rustfs config rustfs 2>/dev/null | grep -cE '^\s+user:\s*\"?(root|0)')"
 
 echo "== 異常系: k6 の送信先 Prometheus が remote write を受信できる =="
 # 受信口が無効だと k6 の送信は 404 で失敗し、試験は成功したように見えて結果だけ欠落する。

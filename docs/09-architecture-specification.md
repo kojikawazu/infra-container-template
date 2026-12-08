@@ -39,7 +39,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | DynamoDB Local | `amazon/dynamodb-local:3.3.0` |
 | Redis | `redis:7-alpine` |
 | pgvector | `pgvector/pgvector:pg17`（postgres17 + vector 拡張） |
-| MinIO (S3互換) | `minio/minio:RELEASE.2025-09-07T16-13-09Z` |
+| RustFS (S3互換) | `rustfs/rustfs:1.0.7`（旧 MinIO。上流 archive・公式イメージ取得不能のため置き換え） |
 | Kafka | `apache/kafka:4.3.1` |
 | RabbitMQ | `rabbitmq:4-management` |
 | Mailpit | `axllent/mailpit:v1.30.6` |
@@ -59,7 +59,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | Kafka UI | `provectuslabs/kafka-ui:v0.7.2` |
 | OpenSearch Dashboards | `opensearchproject/opensearch-dashboards:2.17.1` |
 
-> OpenSearch / MinIO / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はローカル動作の OSS・エミュレータで、実クラウドに接続せず課金は発生しない（OpenSearch は Apache-2.0、LocalStack は無料の Community 版）。
+> OpenSearch / RustFS / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はローカル動作の OSS・エミュレータで、実クラウドに接続せず課金は発生しない（OpenSearch・RustFS は Apache-2.0、LocalStack は無料の Community 版）。
 
 オーケストレーション: Docker Compose v2.20+（`include` 機能）。
 
@@ -93,7 +93,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | Mongo Express | 8081 |
 | dynamodb-admin | 8001 |
 | RedisInsight | 5540 |
-| MinIO API / Console | 9000 / 9001 |
+| RustFS API / Console | 9000 / 9001 |
 | MariaDB | 3307 |
 | Kafka | 9092 |
 | Kafka UI | 8082 |

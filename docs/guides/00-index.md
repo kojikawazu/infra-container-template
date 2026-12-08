@@ -38,7 +38,7 @@ docker compose --profile all down         # 停止（データは残る）
 
 | サービス | 用途 | profile | ホストポート | クライアント |
 |---------|------|---------|-------------|-------------|
-| [MinIO](./09-minio.md) | S3互換オブジェクトストレージ | `minio` / `storage` | 9000 / 9001 | 内蔵コンソール :9001 |
+| [RustFS](./09-rustfs.md) | S3互換オブジェクトストレージ（旧 MinIO） | `rustfs` / `storage` | 9000 / 9001 | 内蔵コンソール :9001 |
 | [Apache Kafka](./10-kafka.md) | イベントストリーミング | `kafka` / `messaging` | 9092 | Kafka UI :8082 |
 | [RabbitMQ](./11-rabbitmq.md) | メッセージキュー（AMQP） | `rabbitmq` / `messaging` | 5672 / 15672 | 管理UI :15672 |
 | [Mailpit](./12-mailpit.md) | メール送信テスト（SMTP） | `mailpit` | 1025 / 8025 | Web UI :8025 |

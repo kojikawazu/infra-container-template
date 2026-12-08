@@ -21,7 +21,7 @@
 | DynamoDB Local (8000) | dynamodb-admin → http://localhost:8001 | `dynamodb` `nosql` `all` |
 | Redis (6379) | RedisInsight → http://localhost:5540 | `redis` `all` |
 | OpenSearch (9200) | OpenSearch Dashboards → http://localhost:5601 | `opensearch` `search` `all` |
-| MinIO / S3互換 (9000) | 内蔵コンソール → http://localhost:9001 | `minio` `storage` `all` |
+| RustFS / S3互換 (9000) | 内蔵コンソール → http://localhost:9001/rustfs/console/ | `rustfs` `storage` `all` |
 | Kafka (9092) | Kafka UI → http://localhost:8082 | `kafka` `messaging` `all` |
 | RabbitMQ (5672) | 管理UI内蔵 → http://localhost:15672 | `rabbitmq` `messaging` `all` |
 | Mailpit (SMTP 1025) | http://localhost:8025 | `mailpit` `all` |
@@ -34,7 +34,7 @@
 | BigQuery emulator (REST 9050 / gRPC 9060) | — (クライアントライブラリ) | `bigquery` `emulator` `all` |
 | LocalStack / AWS (4566) | — (`aws --endpoint-url`) | `localstack` `emulator` `all` |
 
-> OpenSearch / MinIO / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はすべて**ローカル動作の無料 OSS / エミュレータ**。実クラウドには接続せず課金は発生しない（OpenSearch は Apache-2.0、LocalStack は Community 版）。
+> OpenSearch / RustFS / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はすべて**ローカル動作の無料 OSS / エミュレータ**。実クラウドには接続せず課金は発生しない（OpenSearch・RustFS は Apache-2.0、LocalStack は Community 版）。
 
 ## セットアップ
 
@@ -54,7 +54,7 @@ profile 未指定では何も起動しない（意図的な選択を強制）。
 docker compose --profile postgres up -d   # Postgres + Adminer
 docker compose --profile sql up -d        # MSSQL/MySQL/PostgreSQL + Adminer
 docker compose --profile nosql up -d      # MongoDB/DynamoDB + 各GUI
-docker compose --profile storage up -d    # MinIO
+docker compose --profile storage up -d    # RustFS (S3互換)
 docker compose --profile messaging up -d  # Kafka + Kafka UI + RabbitMQ
 docker compose --profile mailpit up -d    # Mailpit (メール送信テスト)
 docker compose --profile search up -d     # OpenSearch + Dashboards
@@ -137,7 +137,7 @@ docker exec -it infra-mongodb mongosh -u root -p rootpass
 │   │   └── compose.yaml      # 各DB（単独起動可）
 │   ├── {mysql,mariadb,postgres}/initdb/   # 初回起動時に実行する *.sql / *.sh
 │   └── pgvector/initdb/      # vector 拡張を有効化（テンプレ提供スクリプト）
-├── storage/minio/            # S3互換オブジェクトストレージ
+├── storage/rustfs/           # S3互換オブジェクトストレージ（旧 MinIO）
 ├── messaging/                # kafka/  rabbitmq/  メッセージング
 ├── mail/mailpit/             # メール送信テスト（SMTP受信→Web UI）
 ├── search/opensearch/        # 全文検索エンジン（Elasticsearch互換）

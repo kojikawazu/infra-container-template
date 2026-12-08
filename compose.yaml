@@ -4,7 +4,7 @@
 #   docker compose --profile postgres up -d   # Postgres + Adminer
 #   docker compose --profile sql up -d         # MSSQL/MySQL/PostgreSQL + Adminer
 #   docker compose --profile nosql up -d       # MongoDB/DynamoDB + 各GUI
-#   docker compose --profile storage up -d     # MinIO
+#   docker compose --profile storage up -d     # RustFS (S3互換)
 #   docker compose --profile messaging up -d   # Kafka + Kafka UI + RabbitMQ
 #   docker compose --profile emulator up -d    # BigQuery / LocalStack
 #   docker compose --profile monitoring up -d  # Prometheus + Grafana + Loki + Tempo + Fluentd
@@ -28,7 +28,7 @@ include:
   - databases/dynamodb/compose.yaml
   - databases/redis/compose.yaml
   - databases/pgvector/compose.yaml
-  - storage/minio/compose.yaml
+  - storage/rustfs/compose.yaml
   - messaging/kafka/compose.yaml
   - messaging/rabbitmq/compose.yaml
   - mail/mailpit/compose.yaml

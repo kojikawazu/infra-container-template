@@ -1,0 +1,38 @@
+# RustFS (S3互換オブジェクトストレージ) — 単独起動: docker compose -f storage/rustfs/compose.yaml up rustfs
+# API: http://localhost:9000  /  コンソール(UI): http://localhost:9001/rustfs/console/
+# MinIO の後継として採用（MinIO は上流が archive され、公式イメージが取得不能になったため。#14）。
+services:
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    container_name: infra-rustfs
+    profiles: [rustfs, storage, all]
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfspass}
+      # コンソール（Web UI）は既定で無効。有効化しないと 9001 は応答しない。
+      RUSTFS_CONSOLE_ENABLE: "true"
+      # 既定ではログをコンテナ内の /logs にファイル出力し、`docker logs` に何も出ない。
+      # 空にすると標準出力へ出る（他サービスと同じく docker logs / Fluentd で扱える）。
+      RUSTFS_OBS_LOG_DIRECTORY: ""
+    ports:
+      - "127.0.0.1:${RUSTFS_API_PORT:-9000}:9000"
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      # イメージは非 root（uid 10001）で動き、/data もその所有。named volume は初回作成時に
+      # この所有者を引き継ぐため、user: root は不要。
+      - rustfs-data:/data
+    networks: [infra-net]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health/ready >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+networks:
+  infra-net:
+    name: infra-net
+
+volumes:
+  rustfs-data:
+    name: infra-rustfs-data
