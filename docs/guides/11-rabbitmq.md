@@ -24,7 +24,7 @@ RabbitMQ は AMQP プロトコルのメッセージブローカー。「キュ�
 ## 3. 起動方法
 
 ```bash
-docker compose --profile rabbitmq up -d      # = --profile messaging（Kafka も上がる）
+docker compose --profile rabbitmq up -d      # RabbitMQ のみ（Kafka + Kafka UI も要るなら --profile messaging）
 make up p=messaging
 docker compose -f messaging/rabbitmq/compose.yaml up rabbitmq   # 単独
 ```

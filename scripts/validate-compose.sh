@@ -17,6 +17,9 @@ check() { # check <説明> <expected> <actual>
   fi
 }
 svc_count() { docker compose --profile "$1" config --services 2>/dev/null | sed '/^$/d' | wc -l | tr -d ' '; }
+# 選択されたサービス名をソートしてカンマ区切りで返す。件数だけの照合では、別のサービスに
+# 入れ替わっても件数が同じなら検出できず、説明との突き合わせにも使えない（#15）。
+svc_names() { docker compose --profile "$1" config --services 2>/dev/null | sed '/^$/d' | LC_ALL=C sort | paste -sd, -; }
 # 出力を変数に受けてから照合する。`docker compose ... | grep -q` だと grep が一致時点で読み取りを
 # やめ、pipefail 下で docker compose の SIGPIPE がパイプライン失敗となり「含まれる」を no と誤判定する。
 has_svc() {
@@ -32,37 +35,48 @@ else
   printf "  \033[31mFAIL\033[0m docker compose --profile all config\n"; fail=$((fail + 1))
 fi
 
-echo "== 正常系: 各 profile が期待サービス数を選択する =="
-check "profile=postgres"   2  "$(svc_count postgres)"
-check "profile=sql"        5  "$(svc_count sql)"
-check "profile=nosql"      4  "$(svc_count nosql)"
-check "profile=storage"    1  "$(svc_count storage)"
-check "profile=messaging"  3  "$(svc_count messaging)"
-check "profile=emulator"   2  "$(svc_count emulator)"
-check "profile=monitoring" 5  "$(svc_count monitoring)"
-check "profile=logging"    3  "$(svc_count logging)"
-check "profile=k6"         1  "$(svc_count k6)"
-check "profile=search"     2  "$(svc_count search)"
-check "profile=vector"     1  "$(svc_count vector)"
-check "profile=mailpit"    1  "$(svc_count mailpit)"
-check "profile=all"        26 "$(svc_count all)"
-
-echo "== 正常系: 新規サービスが正しい profile に含まれる =="
-check "pgvector in vector"               yes "$(has_svc vector pgvector)"
-check "mailpit in mailpit"               yes "$(has_svc mailpit mailpit)"
-check "loki in monitoring"               yes "$(has_svc monitoring loki)"
-check "tempo in monitoring"              yes "$(has_svc monitoring tempo)"
-check "opensearch in search"             yes "$(has_svc search opensearch)"
-check "opensearch-dashboards in search"  yes "$(has_svc search opensearch-dashboards)"
-check "fluentd in monitoring"            yes "$(has_svc monitoring fluentd)"
-check "fluentd in logging"               yes "$(has_svc logging fluentd)"
-check "loki in logging"                  yes "$(has_svc logging loki)"
-check "grafana in logging"               yes "$(has_svc logging grafana)"
-check "k6 in k6"                         yes "$(has_svc k6 k6)"
-check "rustfs in storage"                yes "$(has_svc storage rustfs)"
-check "rustfs in rustfs"                 yes "$(has_svc rustfs rustfs)"
-check "kafka-ui in messaging"            yes "$(has_svc messaging kafka-ui)"
-check "mongodb in nosql"                 yes "$(has_svc nosql mongodb)"
+echo "== 正常系: 各 profile が期待どおりのサービス（名前の完全一致）を選択する =="
+# README・ガイドの起動説明の正本。サービス固有の profile とグループの profile は同じ集合とは限らない
+# （例: kafka = kafka + kafka-ui、messaging はさらに rabbitmq）。説明を変えるときはここと揃える。
+# 書式: <profile>=<サービス名をソートしてカンマ区切り>
+EXPECTED_PROFILES=(
+  "all=adminer,bigquery,dynamodb,dynamodb-admin,fluentd,grafana,kafka,kafka-ui,localstack,loki,mailpit,mariadb,mongo-express,mongodb,mssql,mysql,opensearch,opensearch-dashboards,pgvector,postgres,prometheus,rabbitmq,redis,redisinsight,rustfs,tempo"
+  # グループ profile
+  "sql=adminer,mariadb,mssql,mysql,postgres"
+  "nosql=dynamodb,dynamodb-admin,mongo-express,mongodb"
+  "messaging=kafka,kafka-ui,rabbitmq"
+  "emulator=bigquery,localstack"
+  "monitoring=fluentd,grafana,loki,prometheus,tempo"
+  "logging=fluentd,grafana,loki"
+  "search=opensearch,opensearch-dashboards"
+  "storage=rustfs"
+  "vector=pgvector"
+  # サービス固有 profile
+  "postgres=adminer,postgres"
+  "mysql=adminer,mysql"
+  "mariadb=adminer,mariadb"
+  "mssql=adminer,mssql"
+  "pgvector=pgvector"
+  "mongodb=mongo-express,mongodb"
+  "dynamodb=dynamodb,dynamodb-admin"
+  "redis=redis,redisinsight"
+  "rustfs=rustfs"
+  "kafka=kafka,kafka-ui"
+  "rabbitmq=rabbitmq"
+  "mailpit=mailpit"
+  "opensearch=opensearch,opensearch-dashboards"
+  "bigquery=bigquery"
+  "localstack=localstack"
+  "prometheus=prometheus"
+  "grafana=grafana"
+  "loki=loki"
+  "tempo=tempo"
+  "fluentd=fluentd"
+  "k6=k6"
+)
+for entry in "${EXPECTED_PROFILES[@]}"; do
+  check "profile=${entry%%=*}" "${entry#*=}" "$(svc_names "${entry%%=*}")"
+done
 
 echo "== 準正常系: profile 未指定では何も起動しない（意図的な選択を強制）=="
 check "no profile -> 0 services" 0 "$(docker compose config --services 2>/dev/null | sed '/^$/d' | wc -l | tr -d ' ')"
@@ -73,6 +87,12 @@ check "k6 not in monitoring" no "$(has_svc monitoring k6)"
 
 echo "== 異常系: 未知の profile は 0 サービス（安全に空集合）=="
 check "unknown profile -> 0 services" 0 "$(svc_count no-such-profile)"
+
+echo "== 異常系: 期待サービスを定めていない profile が増えていない（#15）=="
+# compose に profile を足したのに上の期待値表へ載せないと、その起動説明は検証されないまま残る。
+expected_profile_names="$(printf '%s\n' "${EXPECTED_PROFILES[@]}" | cut -d= -f1 | LC_ALL=C sort | paste -sd, -)"
+actual_profile_names="$(docker compose config --profiles 2>/dev/null | sed '/^$/d' | LC_ALL=C sort | paste -sd, -)"
+check "defined profiles == expected profiles" "$expected_profile_names" "$actual_profile_names"
 
 echo "== 異常系: 可変タグのイメージが混入していない（再現性の担保）=="
 # `latest` 等の可変タグは中身が黙って変わり、再現性を壊す（.claude/rules/security.md）。

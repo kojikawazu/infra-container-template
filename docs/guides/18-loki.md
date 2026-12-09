@@ -24,7 +24,7 @@ Loki は「Prometheus のログ版」と呼ばれる軽量なログ集約シス�
 ## 3. 起動方法
 
 ```bash
-docker compose --profile loki up -d          # = --profile monitoring（Grafana 等も上がる）
+docker compose --profile loki up -d          # Loki のみ（閲覧用の Grafana も要るなら --profile logging / monitoring）
 make up p=monitoring
 docker compose -f monitoring/loki/compose.yaml up loki   # 単独
 ```

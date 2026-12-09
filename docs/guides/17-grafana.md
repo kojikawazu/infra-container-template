@@ -24,7 +24,7 @@ Grafana はメトリクス・ログ・トレースを **1画面で可視化** �
 ## 3. 起動方法
 
 ```bash
-docker compose --profile grafana up -d       # = --profile monitoring（3本柱がまとめて上がる）
+docker compose --profile grafana up -d       # Grafana のみ（参照先の 3 本柱も要るなら --profile monitoring）
 make up p=monitoring
 docker compose -f monitoring/grafana/compose.yaml up grafana   # 単独
 ```
@@ -90,7 +90,7 @@ datasources:
 
 - **データソースの URL はサービス名**: Grafana はコンテナなので `http://prometheus:9090`。`localhost` ではない。
 - **初回ログイン**: `.env` の `admin`/`admin`。本番では必ず変更する。
-- **3本柱は揃えて起動**: `--profile monitoring` で Prometheus/Loki/Tempo/Grafana が一括で上がる。個別起動だと参照先が無く空表示になる。
+- **3本柱は揃えて起動**: `--profile monitoring` で Prometheus/Loki/Tempo/Grafana（+ ログ転送の Fluentd）が一括で上がる。個別起動だと参照先が無く空表示になる。
 
 ## 9. 参考リンク
 

@@ -24,7 +24,7 @@ BigQuery emulator（goccy/bigquery-emulator）は Google BigQuery の API をロ
 ## 3. 起動方法
 
 ```bash
-docker compose --profile bigquery up -d      # = --profile emulator（LocalStack も上がる）
+docker compose --profile bigquery up -d      # BigQuery emulator のみ（LocalStack も要るなら --profile emulator）
 make up p=emulator
 docker compose -f emulators/bigquery/compose.yaml up bigquery   # 単独
 ```
