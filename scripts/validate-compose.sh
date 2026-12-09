@@ -61,6 +61,7 @@ check "grafana in logging"               yes "$(has_svc logging grafana)"
 check "k6 in k6"                         yes "$(has_svc k6 k6)"
 check "rustfs in storage"                yes "$(has_svc storage rustfs)"
 check "rustfs in rustfs"                 yes "$(has_svc rustfs rustfs)"
+check "kafka-ui in messaging"            yes "$(has_svc messaging kafka-ui)"
 
 echo "== 準正常系: profile 未指定では何も起動しない（意図的な選択を強制）=="
 check "no profile -> 0 services" 0 "$(docker compose config --services 2>/dev/null | sed '/^$/d' | wc -l | tr -d ' ')"
@@ -93,6 +94,7 @@ check_loopback_ports() { # check_loopback_ports <service>
 }
 check_loopback_ports fluentd
 check_loopback_ports rustfs
+check_loopback_ports kafka-ui
 check "k6 publishes no host ports" 0 \
   "$(docker compose --profile k6 config k6 2>/dev/null | grep -cE '^\s+published:')"
 

@@ -56,7 +56,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | Mongo Express | `mongo-express:1.0.2` |
 | dynamodb-admin | `aaronshaf/dynamodb-admin:5.3.4` |
 | RedisInsight | `redis/redisinsight:3.8.0` |
-| Kafka UI | `provectuslabs/kafka-ui:v0.7.2` |
+| Kafka UI | `kafbat/kafka-ui:v1.5.1`（開発停止した provectuslabs/kafka-ui の後継フォーク） |
 | OpenSearch Dashboards | `opensearchproject/opensearch-dashboards:2.17.1` |
 
 > OpenSearch / RustFS / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はローカル動作の OSS・エミュレータで、実クラウドに接続せず課金は発生しない（OpenSearch・RustFS は Apache-2.0、LocalStack は無料の Community 版）。

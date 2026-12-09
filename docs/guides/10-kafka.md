@@ -11,7 +11,7 @@
 | カテゴリ | メッセージング（分散イベントストリーミング） |
 | profile | `kafka` / `messaging` / `all` |
 | ホストポート | `9092`（`127.0.0.1` バインド） |
-| Web クライアント | Kafka UI（http://localhost:8082） |
+| Web クライアント | Kafka UI（`kafbat/kafka-ui:v1.5.1`・http://localhost:8082） |
 
 Kafka は大規模なイベント/ログを「トピック」に追記し、複数のコンシューマが順序を保って読むための分散ストリーミング基盤。マイクロサービス間の非同期連携・ログ収集・イベントソーシングに使う。本テンプレは ZooKeeper 不要の **KRaft モード単一ノード**。
 
@@ -31,6 +31,8 @@ docker compose -f messaging/kafka/compose.yaml up kafka   # 単独
 ```
 
 - 関連クライアント: **Kafka UI** → http://localhost:8082（トピック・メッセージ・コンシューマグループを GUI で確認）
+  - 開発停止した `provectuslabs/kafka-ui` の後継フォーク **kafbat/kafka-ui** を使う。環境変数（`KAFKA_CLUSTERS_0_*` 等）は旧版と同じものがそのまま使える。
+  - 起動確認: `docker compose --profile kafka ps` で `infra-kafka-ui` が `healthy`（`/actuator/health` で判定）。
 
 ## 4. 接続情報（重要: 2つのリスナー）
 
