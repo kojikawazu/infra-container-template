@@ -1,8 +1,9 @@
-# Kafka UI — Kafka 用 Web UI
+# Kafka UI — Kafka 用 Web UI（kafbat/kafka-ui）
 # http://localhost:8082  ブートストラップは内部リスナー kafka:19092 を参照
+# 旧 provectuslabs/kafka-ui は 2024-04 で開発停止。環境変数の体系を引き継いだ後継フォーク kafbat を使う（#23）。
 services:
   kafka-ui:
-    image: provectuslabs/kafka-ui:v0.7.2
+    image: kafbat/kafka-ui:v1.5.1
     container_name: infra-kafka-ui
     profiles: [kafka, messaging, all]
     ports:
@@ -13,6 +14,13 @@ services:
       DYNAMIC_CONFIG_ENABLED: "true"
     networks: [infra-net]
     restart: unless-stopped
+    healthcheck:
+      # Spring Boot の actuator で「アプリとして応答できるか」を確認する（イメージに curl は無く wget を使う）。
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
 networks:
   infra-net:
