@@ -23,7 +23,7 @@
 ## このリポジトリ固有の注意
 
 - サービス定義は `<カテゴリ>/<名前>/compose.yaml` に独立記述し、ルートの `compose.yaml` が `include` で束ねる。定義を二重管理しない。
-- 構成を変更したら `bash scripts/validate-compose.sh` で検証する。
+- 構成を変更したら `bash scripts/validate-compose.sh` で検証する。`.gitignore` を変更したら `bash scripts/validate-gitignore.sh` で検証する。
 - ポート公開範囲・シークレット・コンテナ権限の扱いは [`.claude/rules/security.md`](.claude/rules/security.md) と [docs/06-security-specification.md](docs/06-security-specification.md) に従う。
 
 ## ルール構成を変更するとき

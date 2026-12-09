@@ -28,6 +28,7 @@
 - **Prometheus の remote write 受信**: k6 の結果を受け取るため `--web.enable-remote-write-receiver` を有効化している。受信口（`/api/v1/write`）に認証は無く、到達できる者は任意のメトリクスを書き込める。loopback バインドで露出をホスト内に限定している。本番では受信口を無効化するか、認証付きリバースプロキシ（または Prometheus の `--web.config.file` による Basic 認証 + TLS）の背後に置く。
 - **Fluentd の入力（forward 24224 / HTTP 9880）**: 開発用に認証・TLS なしで受け付ける。到達できる者は任意のログを Loki に投入できる。loopback バインドで露出を限定している。本番では forward に `<security>`（shared_key 認証）と `<transport tls>` を設定し、HTTP 入力は不要なら無効化する。
 - シークレット・鍵ファイル・大容量バイナリはコミットしない（`.gitignore` で `.env*` を除外）。
+- **initdb の実データ・秘密情報はコミットしない**。スキーマ・初期化スクリプト（`databases/*/initdb/*.sql` / `*.sh`）は再現性のため追跡するが、実データや認証情報を含む初期化は `*.local.*`（例: `900-seed.local.sql`）に置く。`*.local.*` と圧縮 dump（`*.gz` / `*.xz` / `*.zst` / `*.bz2`）・`*.dump` は `.gitignore` で除外し、`scripts/validate-gitignore.sh` で検証する（詳細は [05 データ仕様書](05-data-specification.md#初期化スクリプトinitdb)）。
 
 ## 脆弱性対策
 

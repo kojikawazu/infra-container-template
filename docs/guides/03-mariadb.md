@@ -31,6 +31,7 @@ docker compose -f databases/mariadb/compose.yaml up mariadb   # 単独
 
 - 関連クライアント: **Adminer** → http://localhost:8080（システム=MySQL、サーバ=`mariadb`）
 - 初期化: `databases/mariadb/initdb/` の `*.sql` / `*.sh` は **初回起動時のみ** 自動実行。
+  - これらは Git で追跡される。実データや秘密情報を含むものは `900-seed.local.sql` のように `.local.` を付けると手元専用になる（[README の initdb の節](../../README.md#初期化スクリプトinitdb)）。
 
 ## 4. 接続情報
 

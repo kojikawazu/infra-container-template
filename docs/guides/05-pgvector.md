@@ -32,6 +32,7 @@ docker compose -f databases/pgvector/compose.yaml up pgvector   # 単独
 ```
 
 - 初回起動時に `databases/pgvector/initdb/01-enable-vector.sql` が `CREATE EXTENSION vector` を実行する（手動で有効化する必要はない）。
+- テーブル作成などのスクリプトも同じ `initdb/` に置ける（ファイル名順に実行されるので、拡張の有効化より後になるよう `02-` 以降の番号を付ける。`001-schema.sql` は `01-enable-vector.sql` より前に並び、`vector` 型が未定義のまま失敗する）。これらは Git で追跡され、`.local.` を付けたものだけが手元専用になる（[README の initdb の節](../../README.md#初期化スクリプトinitdb)）。
 
 ## 4. 接続情報
 

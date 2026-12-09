@@ -39,6 +39,7 @@ docker compose -f databases/postgres/compose.yaml up postgres
 - 関連クライアント: **Adminer**（`docker compose --profile postgres up -d` で同時起動）→ http://localhost:8080
   - ログイン画面で「システム=PostgreSQL」「サーバ=`postgres`」「ユーザ/パスワード/DB=`.env` の値」を入力。
 - 初期化スクリプト: `databases/postgres/initdb/` に置いた `*.sql` / `*.sh` は **初回起動時のみ** 自動実行される（テーブル作成やシードに使う）。
+  - これらは Git で追跡される（他メンバー・CI で同じ初期化を再現するため）。実データや秘密情報を含むものは `900-seed.local.sql` のように `.local.` を付けると手元専用になる（[README の initdb の節](../../README.md#初期化スクリプトinitdb)）。
 
 ## 4. 接続情報
 
