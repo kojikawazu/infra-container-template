@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `localstack/localstack:3`（Community 版・無料） |
+| イメージ | `localstack/localstack:3.8.1`（Community 版・無料） |
 | コンテナ名 | `infra-localstack` |
 | カテゴリ | エミュレータ（AWS マルチサービスのローカル代替） |
 | profile | `localstack` / `emulator` / `all` |

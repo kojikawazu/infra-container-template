@@ -2,7 +2,7 @@
 # AMQP: localhost:5672  /  管理UI: http://localhost:15672（既定 guest/guest ではなく .env の値）
 services:
   rabbitmq:
-    image: rabbitmq:4-management
+    image: rabbitmq:4.4.1-management
     container_name: infra-rabbitmq
     profiles: [rabbitmq, messaging, all]
     environment:

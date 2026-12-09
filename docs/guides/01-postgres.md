@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `postgres:17` |
+| イメージ | `postgres:17.12` |
 | コンテナ名 | `infra-postgres` |
 | カテゴリ | リレーショナルDB（RDB） |
 | profile | `postgres` / `sql` / `all` |

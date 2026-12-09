@@ -32,20 +32,20 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | 種別 | イメージ |
 |------|---------|
 | MSSQL | `mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04` |
-| MySQL | `mysql:8.4` |
-| MariaDB | `mariadb:11.4` |
-| PostgreSQL | `postgres:17` |
+| MySQL | `mysql:8.4.13` |
+| MariaDB | `mariadb:11.4.14` |
+| PostgreSQL | `postgres:17.12` |
 | MongoDB | `mongo:8.0.40`（8.0 系。EOL 2029-10） |
 | DynamoDB Local | `amazon/dynamodb-local:3.3.2` |
-| Redis | `redis:7-alpine` |
-| pgvector | `pgvector/pgvector:pg17`（postgres17 + vector 拡張） |
+| Redis | `redis:7.4.12-alpine` |
+| pgvector | `pgvector/pgvector:0.8.7-pg17`（postgres17 + vector 拡張） |
 | RustFS (S3互換) | `rustfs/rustfs:1.0.7`（旧 MinIO。上流 archive・公式イメージ取得不能のため置き換え） |
 | Kafka | `apache/kafka:4.4.0` |
-| RabbitMQ | `rabbitmq:4-management` |
+| RabbitMQ | `rabbitmq:4.4.1-management` |
 | Mailpit | `axllent/mailpit:v1.34.1` |
 | OpenSearch | `opensearchproject/opensearch:2.19.8` |
 | BigQuery emulator | `ghcr.io/goccy/bigquery-emulator:0.8.1` |
-| LocalStack (AWS) | `localstack/localstack:3`（:latest は無料でも auth token 必須のため固定） |
+| LocalStack (AWS) | `localstack/localstack:3.8.1`（:latest は無料でも auth token 必須のため固定） |
 | Prometheus | `prom/prometheus:v3.16.0` |
 | Grafana | `grafana/grafana:13.4.0` |
 | Loki | `grafana/loki:3.7.11` |

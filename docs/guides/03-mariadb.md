@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `mariadb:11.4` |
+| イメージ | `mariadb:11.4.14` |
 | コンテナ名 | `infra-mariadb` |
 | カテゴリ | リレーショナルDB（RDB） |
 | profile | `mariadb` / `sql` / `all` |

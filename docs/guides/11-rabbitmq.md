@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `rabbitmq:4-management`（管理UI内蔵） |
+| イメージ | `rabbitmq:4.4.1-management`（管理UI内蔵） |
 | コンテナ名 | `infra-rabbitmq` |
 | カテゴリ | メッセージング（メッセージブローカー / AMQP） |
 | profile | `rabbitmq` / `messaging` / `all` |

@@ -82,6 +82,19 @@ check "mutable image tags" 0 \
 check "untagged images" 0 \
   "$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:\s*[^:]+$' | wc -l | tr -d ' ')"
 
+echo "== 異常系: 一部指定のタグが混入していない（#26）=="
+# postgres:17 / redis:7-alpine のような一部指定は、新しい版が出るたびに中身が変わる
+# （実例: pgvector:pg17 が 2026-12-08 に 0.8.x から 1.0.0 へ切り替わった）。
+# タグに X.Y.Z の完全なバージョンを含むことを求める。版の番号体系が異なる 2 つだけを例外とする:
+#   - postgres: v10 以降は MAJOR.MINOR が完全な版（17.12）
+#   - MSSQL: CU 番号付きタグ（2022-CU27-ubuntu-22.04）
+partial_images="$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:' \
+  | grep -vE ':[^:]*[0-9]+\.[0-9]+\.[0-9]+[^:]*$' \
+  | grep -vE '^\s+image:\s*postgres:[0-9]+\.[0-9]+(-[a-z0-9]+)?$' \
+  | grep -vE '^\s+image:\s*mcr\.microsoft\.com/mssql/server:[0-9]{4}-CU[0-9]+-ubuntu-[0-9]+\.[0-9]+$' || true)"
+[ -z "$partial_images" ] || printf '%s\n' "$partial_images" | sed 's/^ */    -> /'
+check "partially pinned image tags" 0 "$(printf '%s' "$partial_images" | grep -c 'image:' || true)"
+
 echo "== 異常系: 新規・置換サービスのホストポートが loopback 以外に公開されていない =="
 # 公開ポート数（published）と 127.0.0.1 バインド数が一致しなければ、0.0.0.0 公開が混入している。
 check_loopback_ports() { # check_loopback_ports <service>
@@ -106,12 +119,10 @@ check "no minio/minio image" 0 \
   "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*(quay\.io/)?minio/minio:')"
 
 echo "== MongoDB は 8.0 系の完全なバージョンに固定する（#24）=="
-# mongo:7 / mongo:8 のような一部指定は、新しい版が出るたびに中身が変わる（7 系は 2027-08 に EOL）。
+# 一部指定（mongo:7 / mongo:8）の検出は汎用の「一部指定のタグ」チェック（#26）が担う。ここでは 8.0 系であることを見る。
 mongo_cfg="$(docker compose --profile mongodb config mongodb 2>/dev/null)"
 check "mongodb image pinned to mongo:8.0.<patch>" 1 \
   "$(printf '%s\n' "$mongo_cfg" | grep -cE '^\s+image:\s*mongo:8\.0\.[0-9]+$')"
-check "no partially pinned mongo image" 0 \
-  "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*mongo:[0-9]+(\.[0-9]+)?$')"
 
 echo "== 異常系: RustFS を root で動かしていない（イメージ既定の非 root ユーザーを使う）=="
 check "rustfs runs as non-root" 0 \

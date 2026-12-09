@@ -2,7 +2,7 @@
 # initdb/ に置いた *.sql / *.sh は初回起動時に自動実行される
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     container_name: infra-postgres
     profiles: [postgres, sql, all]
     environment:

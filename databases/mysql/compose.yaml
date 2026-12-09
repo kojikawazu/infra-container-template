@@ -2,7 +2,7 @@
 # initdb/ に置いた *.sql / *.sh は初回起動時に自動実行される
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.13
     container_name: infra-mysql
     profiles: [mysql, sql, all]
     environment:

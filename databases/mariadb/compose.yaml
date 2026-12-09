@@ -3,7 +3,7 @@
 # initdb/ に置いた *.sql / *.sh は初回起動時に自動実行される。
 services:
   mariadb:
-    image: mariadb:11.4
+    image: mariadb:11.4.14
     container_name: infra-mariadb
     profiles: [mariadb, sql, all]
     environment:
