@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `mongo:7` |
+| イメージ | `mongo:8.0.40`（8.0 系・EOL 2029-10-31） |
 | コンテナ名 | `infra-mongodb` |
 | カテゴリ | NoSQL（ドキュメント指向DB） |
 | profile | `mongodb` / `nosql` / `all` |
@@ -47,6 +47,41 @@ docker compose -f databases/mongodb/compose.yaml up mongodb   # 単独
 
 - 接続 URI 例: `mongodb://root:rootpass@localhost:27017/?authSource=admin`
 - データは `infra-mongodb-data` に永続化。
+
+### 7 系のデータから更新する場合
+
+以前のテンプレートは `mongo:7` を使っていた。既存の `infra-mongodb-data` に 7 系のデータがある場合は、次の順で更新する。
+
+1. **バックアップを取る**（FCV を上げた後は 7 系に戻せないため）。
+
+   ```bash
+   docker exec infra-mongodb mongodump -u root -p rootpass --authenticationDatabase admin --archive=/tmp/backup.archive
+   docker cp infra-mongodb:/tmp/backup.archive ./mongo-7-backup.archive
+   ```
+
+2. **イメージを替えて起動する**。`docker compose --profile mongodb up -d` で 8.0 のバイナリが同じボリュームを開く。この時点ではデータの互換性レベル（featureCompatibilityVersion、FCV）は `7.0` のままで、7 系のイメージに戻しても起動できる。
+
+   ```bash
+   docker exec infra-mongodb mongosh -u root -p rootpass --quiet \
+     --eval 'db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 })'
+   # → { featureCompatibilityVersion: { version: '7.0' }, ... }
+   ```
+
+3. **アプリの動作を確かめてから FCV を上げる**。`confirm: true` を付けないとコマンドは失敗する。
+
+   ```bash
+   docker exec infra-mongodb mongosh -u root -p rootpass --quiet \
+     --eval 'db.adminCommand({ setFeatureCompatibilityVersion: "8.0", confirm: true })'
+   ```
+
+- イメージを替える前のコンテナは `docker compose stop` / `up -d`（SIGTERM で正常終了）で止める。`docker kill` や `docker rm -f` で強制終了すると、直前の書き込みがディスクに残らないことがある。
+- **FCV を `8.0` に上げると、7 系のイメージには戻せない**（起動時に `UPGRADE PROBLEM: Found an invalid featureCompatibilityVersion document` で終了する）。戻す必要が出たら、7 系のイメージを新しいボリュームで起動し、手順 1 のバックアップを `mongorestore` で戻す。
+- 一度に上げられるのは 1 メジャーだけ。6 系以前のデータは 8.0 で直接開けない（7.0 を経由するか、`mongodump` → `mongorestore` で移す）。
+- データが不要なら、MongoDB のボリュームだけを消して作り直すのが最も簡単（`make clean` は全サービスのボリュームを消すので使わない）。新規に作ったボリュームは最初から FCV `8.0` になる。
+
+  ```bash
+  docker compose --profile mongodb down && docker volume rm infra-mongodb-data
+  ```
 
 ## 5. 使用例（CLI / mongosh）
 

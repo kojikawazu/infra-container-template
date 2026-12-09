@@ -62,6 +62,7 @@ check "k6 in k6"                         yes "$(has_svc k6 k6)"
 check "rustfs in storage"                yes "$(has_svc storage rustfs)"
 check "rustfs in rustfs"                 yes "$(has_svc rustfs rustfs)"
 check "kafka-ui in messaging"            yes "$(has_svc messaging kafka-ui)"
+check "mongodb in nosql"                 yes "$(has_svc nosql mongodb)"
 
 echo "== 準正常系: profile 未指定では何も起動しない（意図的な選択を強制）=="
 check "no profile -> 0 services" 0 "$(docker compose config --services 2>/dev/null | sed '/^$/d' | wc -l | tr -d ' ')"
@@ -95,6 +96,7 @@ check_loopback_ports() { # check_loopback_ports <service>
 check_loopback_ports fluentd
 check_loopback_ports rustfs
 check_loopback_ports kafka-ui
+check_loopback_ports mongodb
 check "k6 publishes no host ports" 0 \
   "$(docker compose --profile k6 config k6 2>/dev/null | grep -cE '^\s+published:')"
 
@@ -102,6 +104,14 @@ echo "== 異常系: 取得できなくなった MinIO イメージが残って�
 # minio/minio は上流 archive により公式イメージが取得不能。1 つでも残ると --profile all が起動できない。
 check "no minio/minio image" 0 \
   "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*(quay\.io/)?minio/minio:')"
+
+echo "== MongoDB は 8.0 系の完全なバージョンに固定する（#24）=="
+# mongo:7 / mongo:8 のような一部指定は、新しい版が出るたびに中身が変わる（7 系は 2027-08 に EOL）。
+mongo_cfg="$(docker compose --profile mongodb config mongodb 2>/dev/null)"
+check "mongodb image pinned to mongo:8.0.<patch>" 1 \
+  "$(printf '%s\n' "$mongo_cfg" | grep -cE '^\s+image:\s*mongo:8\.0\.[0-9]+$')"
+check "no partially pinned mongo image" 0 \
+  "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*mongo:[0-9]+(\.[0-9]+)?$')"
 
 echo "== 異常系: RustFS を root で動かしていない（イメージ既定の非 root ユーザーを使う）=="
 check "rustfs runs as non-root" 0 \
