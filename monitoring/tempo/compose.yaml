@@ -4,7 +4,7 @@
 # Grafana から「トレース」のデータソースとして参照する（自動登録済み）。
 services:
   tempo:
-    image: grafana/tempo:2.6.1
+    image: grafana/tempo:2.10.10
     container_name: infra-tempo
     profiles: [tempo, monitoring, all]
     command: ["-config.file=/etc/tempo/tempo.yaml"]
@@ -16,12 +16,9 @@ services:
       - ./tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempo-data:/var/tempo
     networks: [infra-net]
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:3200/ready || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
+    # healthcheck は置かない: Tempo 2.10 のイメージは distroless（sh も wget も無い）で、
+    # バイナリにも状態確認のフラグが無いため、コンテナ内からの確認手段が無い（#25）。
+    # 起動確認はホストから: curl http://localhost:3200/ready（最初の問い合わせから 15 秒後に "ready"）
 
 networks:
   infra-net:

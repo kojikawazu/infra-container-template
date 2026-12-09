@@ -3,7 +3,7 @@
 # 起動時に provisioning/ からデータソース（Prometheus/Loki/Tempo）と k6 ダッシュボードを自動登録する。
 services:
   grafana:
-    image: grafana/grafana:13.1.1
+    image: grafana/grafana:13.4.0
     container_name: infra-grafana
     profiles: [grafana, logging, monitoring, all]
     environment:

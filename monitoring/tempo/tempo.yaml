@@ -7,6 +7,7 @@ distributor:
   receivers:
     otlp:
       protocols:
+        # Tempo 2.10 の既定は 127.0.0.1（他コンテナから届かない）ため、0.0.0.0 を明示する（#25）
         grpc:
           endpoint: 0.0.0.0:4317
         http:

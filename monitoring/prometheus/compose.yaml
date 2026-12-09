@@ -3,7 +3,7 @@
 # k6 などからの remote write（push）も受け付ける: http://prometheus:9090/api/v1/write
 services:
   prometheus:
-    image: prom/prometheus:v3.13.2
+    image: prom/prometheus:v3.16.0
     container_name: infra-prometheus
     profiles: [prometheus, monitoring, all]
     command:

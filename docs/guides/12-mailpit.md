@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `axllent/mailpit:v1.30.6` |
+| イメージ | `axllent/mailpit:v1.34.1` |
 | コンテナ名 | `infra-mailpit` |
 | カテゴリ | メール（SMTP 受信トラップ + Web UI） |
 | profile | `mailpit` / `all` |
