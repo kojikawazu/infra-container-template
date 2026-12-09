@@ -43,7 +43,18 @@ docker compose -f monitoring/loki/compose.yaml up loki   # 単独
 | `LOKI_PORT` | `3100` | HTTP API（push / query）ポート |
 
 - 単一ノード構成では同梱の `local-config.yaml` で十分動く（追加設定不要）。
-- データは `infra-loki-data` に永続化。
+- データは `infra-loki-data` に永続化。イメージ同梱の `/etc/loki/local-config.yaml`（上流の `cmd/loki/loki-docker-config.yaml`）は `path_prefix: /loki` で、chunks / WAL / インデックスはすべて `/loki` の下に書かれる。ボリュームはここにマウントしている。
+  - 上流リポジトリの `cmd/loki/loki-local-config.yaml`（`/tmp/loki`）はバイナリを直接動かすための別ファイルで、イメージでは使われない。これを見て `/tmp/loki` にマウントし直すと、かえって永続化されなくなる。
+  - 永続化を自分で確かめる手順:
+
+    ```bash
+    # ログを送る → コンテナを作り直す（ボリュームは残す）→ 同じログが返れば永続化されている
+    curl -s -H 'Content-Type: application/json' -X POST http://localhost:3100/loki/api/v1/push \
+      -d "{\"streams\":[{\"stream\":{\"job\":\"persist-check\"},\"values\":[[\"$(date +%s)000000000\",\"hello\"]]}]}"
+    docker compose --profile loki down && docker compose --profile loki up -d
+    curl -s http://localhost:3100/ready   # 最初の問い合わせから 15 秒後に ready
+    curl -s -G http://localhost:3100/loki/api/v1/query_range --data-urlencode 'query={job="persist-check"}'
+    ```
 
 ## 5. 使用例（CLI / push & query API）
 

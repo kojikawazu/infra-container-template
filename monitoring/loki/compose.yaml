@@ -10,6 +10,10 @@ services:
     ports:
       - "127.0.0.1:${LOKI_PORT:-3100}:3100"
     volumes:
+      # 保存先はイメージ同梱の /etc/loki/local-config.yaml（中身は上流の cmd/loki/loki-docker-config.yaml）の
+      # path_prefix: /loki。chunks / wal / tsdb もここに書かれるため、/loki にマウントすれば永続化される。
+      # 上流リポジトリの cmd/loki/loki-local-config.yaml（/tmp/loki）はバイナリ直接実行用の別ファイルで、
+      # イメージでは使われない。/tmp/loki に付け替えると永続化されなくなる（#13）。
       - loki-data:/loki
     networks: [infra-net]
     # healthcheck は置かない: Loki 3.7 のイメージは distroless（sh も wget も無い）で、

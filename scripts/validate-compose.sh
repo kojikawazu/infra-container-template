@@ -138,6 +138,11 @@ echo "== 異常系: Tempo の OTLP 受信口が全インターフェースで待
 check "tempo otlp grpc/http bind 0.0.0.0" 2 \
   "$(grep -cE '^[[:space:]]+endpoint:[[:space:]]*"?0\.0\.0\.0:(4317|4318)"?[[:space:]]*(#.*)?$' monitoring/tempo/tempo.yaml)"
 
+echo "== 異常系: Loki のボリュームが実際の保存先（/loki）にマウントされている（#13）=="
+# イメージ同梱設定の path_prefix は /loki。ここから外すと、コンテナを作り直すたびにログが消える。
+check "loki-data mounted at /loki" 1 \
+  "$(docker compose --profile loki config loki 2>/dev/null | grep -A3 -E '^\s+- type: volume' | grep -A2 -E 'source: loki-data$' | grep -cE '^\s+target: /loki$')"
+
 echo "== 異常系: distroless の Loki / Tempo にシェル前提の healthcheck を置かない（#25）=="
 # sh も wget も無いイメージでは CMD-SHELL の healthcheck が永久に失敗し、正常でも unhealthy になる。
 check "loki has no shell-based healthcheck" 0 \

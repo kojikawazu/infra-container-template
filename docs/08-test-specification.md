@@ -27,6 +27,7 @@
 | 異常系 | RustFS を `user: root` で動かしていない（イメージ既定の非 root ユーザーを使う） |
 | 異常系 | Prometheus の remote write 受信口が有効（無効だと k6 の結果が黙って欠落する） |
 | 異常系 | Tempo の OTLP 受信口（gRPC 4317 / HTTP 4318）が `0.0.0.0` で待ち受ける（Tempo 2.10 は既定が `127.0.0.1` で、明示を消すと他コンテナからのトレースが黙って届かない） |
+| 異常系 | Loki のボリューム（`loki-data`）が実際の保存先 `/loki`（イメージ同梱設定の `path_prefix`）にマウントされている（外すとコンテナ再作成でログが消える） |
 | 異常系 | distroless の Loki / Tempo にシェル前提（`CMD-SHELL` / `wget`）の healthcheck が無い（置くと正常でも永久に unhealthy になる） |
 | 異常系 | 同一メジャー内で更新したイメージ（#25）が更新前のタグに戻っていない |
 
