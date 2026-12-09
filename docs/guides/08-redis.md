@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `redis:7-alpine` |
+| イメージ | `redis:7.4.12-alpine` |
 | コンテナ名 | `infra-redis` |
 | カテゴリ | KVS（インメモリ・キーバリューストア） |
 | profile | `redis` / `all` |

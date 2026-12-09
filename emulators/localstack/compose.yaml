@@ -10,7 +10,7 @@
 #    新機能が必要なら image を :latest にし .env で LOCALSTACK_AUTH_TOKEN を設定する。
 services:
   localstack:
-    image: localstack/localstack:3
+    image: localstack/localstack:3.8.1
     container_name: infra-localstack
     profiles: [localstack, emulator, all]
     ports:

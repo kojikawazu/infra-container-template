@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `pgvector/pgvector:pg17`（PostgreSQL 17 + vector 拡張） |
+| イメージ | `pgvector/pgvector:0.8.7-pg17`（PostgreSQL 17 + vector 拡張） |
 | コンテナ名 | `infra-pgvector` |
 | カテゴリ | ベクトルDB（RDB 拡張） |
 | profile | `pgvector` / `vector` / `all` |
@@ -127,6 +127,7 @@ with psycopg.connect(
 - **次元数は固定**: `vector(N)` の N は埋め込みモデルの次元と一致させる（OpenAI `text-embedding-3-small` なら 1536）。
 - **距離演算子の使い分け**: コサイン類似度なら `<=>`、ユークリッド距離なら `<->`、内積なら `<#>`。埋め込みモデルが想定する距離に合わせる。
 - **インデックスは件数が増えてから**: 少量データでは全件スキャンで十分。HNSW/IVFFlat は大規模時に効く。
+- **0.8 系に固定している理由**: `pgvector/pgvector:pg17` のような一部指定のタグは、2026-12-08 から pgvector 1.0.0 を返すようになった。1.0.0 では HNSW の iterative index scan が既定で有効になり、IVFFlat の probes の既定値が `sqrt(lists)` に変わるなど、同じクエリでも結果が変わりうる。本テンプレは動作確認済みの `0.8.7-pg17` に固定している。既存のデータベースで拡張の版を確かめるには `SELECT extversion FROM pg_extension WHERE extname = 'vector';`。
 
 ## 9. 参考リンク
 
