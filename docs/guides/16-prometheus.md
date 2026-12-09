@@ -24,7 +24,7 @@ Prometheus は時系列メトリクスを収集・保存・クエリ（PromQL）
 ## 3. 起動方法
 
 ```bash
-docker compose --profile prometheus up -d    # = --profile monitoring（Grafana/Loki/Tempo も上がる）
+docker compose --profile prometheus up -d    # Prometheus のみ（Grafana/Loki/Tempo/Fluentd も要るなら --profile monitoring）
 make up p=monitoring
 docker compose -f monitoring/prometheus/compose.yaml up prometheus   # 単独
 ```

@@ -52,7 +52,7 @@ profile 未指定では何も起動しない（意図的な選択を強制）。
 
 ```bash
 docker compose --profile postgres up -d   # Postgres + Adminer
-docker compose --profile sql up -d        # MSSQL/MySQL/PostgreSQL + Adminer
+docker compose --profile sql up -d        # MSSQL/MySQL/MariaDB/PostgreSQL + Adminer
 docker compose --profile nosql up -d      # MongoDB/DynamoDB + 各GUI
 docker compose --profile storage up -d    # RustFS (S3互換)
 docker compose --profile messaging up -d  # Kafka + Kafka UI + RabbitMQ

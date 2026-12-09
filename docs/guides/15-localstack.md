@@ -24,7 +24,7 @@ LocalStack は多数の AWS サービス（S3・SQS・SNS・DynamoDB 等）を**
 ## 3. 起動方法
 
 ```bash
-docker compose --profile localstack up -d    # = --profile emulator（BigQuery も上がる）
+docker compose --profile localstack up -d    # LocalStack のみ（BigQuery emulator も要るなら --profile emulator）
 make up p=emulator
 docker compose -f emulators/localstack/compose.yaml up localstack   # 単独
 ```

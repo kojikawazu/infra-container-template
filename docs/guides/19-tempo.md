@@ -24,7 +24,7 @@ Tempo は分散トレースのバックエンド。マイクロサービス間�
 ## 3. 起動方法
 
 ```bash
-docker compose --profile tempo up -d         # = --profile monitoring（Grafana 等も上がる）
+docker compose --profile tempo up -d         # Tempo のみ（閲覧用の Grafana も要るなら --profile monitoring）
 make up p=monitoring
 docker compose -f monitoring/tempo/compose.yaml up tempo   # 単独
 ```

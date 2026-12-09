@@ -25,7 +25,7 @@ Kafka は大規模なイベント/ログを「トピック」に追記し、複�
 ## 3. 起動方法
 
 ```bash
-docker compose --profile kafka up -d         # = --profile messaging（RabbitMQ も上がる）
+docker compose --profile kafka up -d         # Kafka + Kafka UI（RabbitMQ も要るなら --profile messaging）
 make up p=messaging
 docker compose -f messaging/kafka/compose.yaml up kafka   # 単独
 ```

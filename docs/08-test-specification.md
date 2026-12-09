@@ -14,11 +14,11 @@
 | 分類 | ケース |
 |------|--------|
 | 正常系 | 全 compose が `--profile all` でマージ・解決できる |
-| 正常系 | 各 profile が期待サービス数を選択する（postgres=2, sql=5, monitoring=5, logging=3, k6=1, search=2, all=26 等） |
-| 正常系 | 新規サービス（pgvector / mailpit / loki / tempo / opensearch / opensearch-dashboards / fluentd / k6 / rustfs / kafka-ui / mongodb）が正しい profile に含まれる |
+| 正常系 | 公開している全 profile（グループ・サービス固有・`k6`）が、期待するサービスを**名前の完全一致**で選択する（件数だけでは別サービスへの入れ替わりを検出できない。例: `sql` = adminer, mariadb, mssql, mysql, postgres / `kafka` = kafka, kafka-ui / `rabbitmq` = rabbitmq）。スクリプトの期待値表 `EXPECTED_PROFILES` を README・ガイドの起動説明の正本とする |
 | 準正常系 | ワンショットの k6 は `all` / `monitoring` に含まれない（まとめ起動で意図しない負荷試験が走らないことの証明） |
 | 準正常系 | profile 未指定では 0 サービス（意図的な選択を強制する仕様の証明） |
 | 異常系 | 未知の profile を指定しても 0 サービス（安全に空集合を返す） |
+| 異常系 | compose が定義する profile の集合が `EXPECTED_PROFILES` と一致する（期待サービスを定めない profile の追加を検出する） |
 | 異常系 | 可変タグ（`latest` 等）・タグなしのイメージが混入していない |
 | 正常系 | MongoDB のイメージが `mongo:8.0.<パッチ>` の完全なバージョンで固定されている |
 | 異常系 | 新規・置換・更新サービス（fluentd / rustfs / kafka-ui / mongodb）の公開ポートがすべて `127.0.0.1` バインド、k6 はホストポートを公開しない |
@@ -38,7 +38,7 @@
 ## カバレッジ目標
 
 - ルート `compose.yaml` が `include` する全 compose ファイルが `config` で解決できること（100%）。
-- 公開している全 profile が 1 件以上のサービスを解決できること。
+- 公開している全 profile が、期待するサービス集合（名前の完全一致）を解決できること。
 
 ## テストツール / 実行環境
 
