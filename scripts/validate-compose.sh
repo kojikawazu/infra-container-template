@@ -122,6 +122,22 @@ echo "== 異常系: k6 の送信先 Prometheus が remote write を受信でき�
 check "prometheus remote write receiver" 1 \
   "$(docker compose --profile prometheus config prometheus 2>/dev/null | grep -c -- '--web.enable-remote-write-receiver')"
 
+echo "== 異常系: Tempo の OTLP 受信口が全インターフェースで待ち受ける（#25）=="
+# Tempo 2.10 は受信口の既定が 127.0.0.1（2.6 は 0.0.0.0）。明示を消すと他コンテナからのトレースが黙って届かない。
+check "tempo otlp grpc/http bind 0.0.0.0" 2 \
+  "$(grep -cE '^[[:space:]]+endpoint:[[:space:]]*"?0\.0\.0\.0:(4317|4318)"?[[:space:]]*(#.*)?$' monitoring/tempo/tempo.yaml)"
+
+echo "== 異常系: distroless の Loki / Tempo にシェル前提の healthcheck を置かない（#25）=="
+# sh も wget も無いイメージでは CMD-SHELL の healthcheck が永久に失敗し、正常でも unhealthy になる。
+check "loki has no shell-based healthcheck" 0 \
+  "$(docker compose --profile loki config loki 2>/dev/null | grep -cE 'CMD-SHELL|wget')"
+check "tempo has no shell-based healthcheck" 0 \
+  "$(docker compose --profile tempo config tempo 2>/dev/null | grep -cE 'CMD-SHELL|wget')"
+
+echo "== 異常系: 同一メジャー内の更新前のタグに戻っていない（#25）=="
+check "no pre-#25 image tags" 0 \
+  "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*(grafana/loki:3\.1\.1|grafana/tempo:2\.6\.1|opensearchproject/opensearch(-dashboards)?:2\.17\.1|axllent/mailpit:v1\.30\.6|grafana/grafana:13\.1\.1|prom/prometheus:v3\.13\.2|apache/kafka:4\.3\.1|redis/redisinsight:3\.8\.0|mcr\.microsoft\.com/mssql/server:2022-CU26-ubuntu-22\.04|amazon/dynamodb-local:3\.3\.0|adminer:5\.5\.0)$')"
+
 echo
 echo "結果: PASS=$pass FAIL=$fail"
 [ "$fail" -eq 0 ]

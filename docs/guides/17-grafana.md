@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `grafana/grafana:13.1.1` |
+| イメージ | `grafana/grafana:13.4.0` |
 | コンテナ名 | `infra-grafana` |
 | カテゴリ | 監視（可視化・ダッシュボード） |
 | profile | `grafana` / `logging` / `monitoring` / `all` |

@@ -31,33 +31,33 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 
 | 種別 | イメージ |
 |------|---------|
-| MSSQL | `mcr.microsoft.com/mssql/server:2022-CU26-ubuntu-22.04` |
+| MSSQL | `mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04` |
 | MySQL | `mysql:8.4` |
 | MariaDB | `mariadb:11.4` |
 | PostgreSQL | `postgres:17` |
 | MongoDB | `mongo:8.0.40`（8.0 系。EOL 2029-10） |
-| DynamoDB Local | `amazon/dynamodb-local:3.3.0` |
+| DynamoDB Local | `amazon/dynamodb-local:3.3.2` |
 | Redis | `redis:7-alpine` |
 | pgvector | `pgvector/pgvector:pg17`（postgres17 + vector 拡張） |
 | RustFS (S3互換) | `rustfs/rustfs:1.0.7`（旧 MinIO。上流 archive・公式イメージ取得不能のため置き換え） |
-| Kafka | `apache/kafka:4.3.1` |
+| Kafka | `apache/kafka:4.4.0` |
 | RabbitMQ | `rabbitmq:4-management` |
-| Mailpit | `axllent/mailpit:v1.30.6` |
-| OpenSearch | `opensearchproject/opensearch:2.17.1` |
+| Mailpit | `axllent/mailpit:v1.34.1` |
+| OpenSearch | `opensearchproject/opensearch:2.19.8` |
 | BigQuery emulator | `ghcr.io/goccy/bigquery-emulator:0.8.1` |
 | LocalStack (AWS) | `localstack/localstack:3`（:latest は無料でも auth token 必須のため固定） |
-| Prometheus | `prom/prometheus:v3.13.2` |
-| Grafana | `grafana/grafana:13.1.1` |
-| Loki | `grafana/loki:3.1.1` |
-| Tempo | `grafana/tempo:2.6.1` |
+| Prometheus | `prom/prometheus:v3.16.0` |
+| Grafana | `grafana/grafana:13.4.0` |
+| Loki | `grafana/loki:3.7.11` |
+| Tempo | `grafana/tempo:2.10.10` |
 | Fluentd | `infra-fluentd:v1.20.1-loki1.3.0`（`fluent/fluentd:v1.20.1-debian-1.3` + `fluent-plugin-grafana-loki` 1.3.0 をローカルビルド。公式 Loki プラグイン同梱イメージは amd64 専用のため） |
 | k6 | `grafana/k6:2.4.0` |
-| Adminer | `adminer:5.5.0` |
+| Adminer | `adminer:5.5.1` |
 | Mongo Express | `mongo-express:1.0.2` |
 | dynamodb-admin | `aaronshaf/dynamodb-admin:5.3.4` |
-| RedisInsight | `redis/redisinsight:3.8.0` |
+| RedisInsight | `redis/redisinsight:3.10.2` |
 | Kafka UI | `kafbat/kafka-ui:v1.5.1`（開発停止した provectuslabs/kafka-ui の後継フォーク） |
-| OpenSearch Dashboards | `opensearchproject/opensearch-dashboards:2.17.1` |
+| OpenSearch Dashboards | `opensearchproject/opensearch-dashboards:2.19.7` |
 
 > OpenSearch / RustFS / Kafka / Mailpit / Loki / Tempo / Fluentd / k6 / BigQuery emulator / LocalStack はローカル動作の OSS・エミュレータで、実クラウドに接続せず課金は発生しない（OpenSearch・RustFS は Apache-2.0、LocalStack は無料の Community 版）。
 

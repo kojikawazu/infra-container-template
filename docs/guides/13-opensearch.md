@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `opensearchproject/opensearch:2.17.1`（Apache-2.0） |
+| イメージ | `opensearchproject/opensearch:2.19.8`（Apache-2.0） |
 | コンテナ名 | `infra-opensearch` |
 | カテゴリ | 全文検索エンジン（Elasticsearch 互換） |
 | profile | `opensearch` / `search` / `all` |

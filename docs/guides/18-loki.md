@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `grafana/loki:3.1.1` |
+| イメージ | `grafana/loki:3.7.11` |
 | コンテナ名 | `infra-loki` |
 | カテゴリ | 監視（ログ集約） |
 | profile | `loki` / `logging` / `monitoring` / `all` |
@@ -109,6 +109,7 @@ logger.error("hello loki")  # Grafana の Explore で {app="demo"}
 ## 8. つまずきポイント・Tips
 
 - **全文インデックスではない**: Loki はラベル（`{app="demo"}`）で絞ってから本文を grep する設計。ラベル設計が検索性を左右する。ラベルの種類を増やしすぎない。
+- **healthcheck は無い**: 3.7 系のイメージは distroless（`sh` も `wget` も無い）で、コンテナ内から状態を確かめる手段が無いため、compose に healthcheck を置いていない。`docker compose ps` に `healthy` は出ないので、起動確認は `curl http://localhost:3100/ready` で行う。最初の問い合わせから 15 秒間は `Ingester not ready: waiting for 15s after being ready` が返る（異常ではない）。
 - **閲覧は Grafana**: Loki 単体に UI はない。`--profile monitoring` で Grafana ごと起動する。
 - **`localhost` と `loki` の取り違え**: ホストのアプリは `localhost:3100`、コンテナ内は `loki:3100`。
 - **コンテナログを丸ごと集めたい場合**: 同梱の [Fluentd](./20-fluentd.md) を使う（Docker の fluentd ログドライバ → Fluentd → Loki）。`--profile logging` で Fluentd + Loki + Grafana がまとめて起動する。Grafana Alloy 等の他のエージェントでもよい。

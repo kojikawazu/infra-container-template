@@ -6,7 +6,7 @@
 
 | 項目 | 値 |
 |------|----|
-| イメージ | `grafana/tempo:2.6.1` |
+| イメージ | `grafana/tempo:2.10.10` |
 | コンテナ名 | `infra-tempo` |
 | カテゴリ | 監視（分散トレース） |
 | profile | `tempo` / `monitoring` / `all` |
@@ -106,6 +106,8 @@ with tracer.start_as_current_span("handle-request"):
 
 - **送信先ポートを間違えない**: トレース送信は OTLP の **4317(gRPC) / 4318(HTTP)**。クエリ用の 3200 ではない。
 - **`localhost` と `tempo` の取り違え**: ホストのアプリは `localhost:4317`、コンテナ内は `tempo:4317`。
+- **OTLP 受信口は `0.0.0.0` を明示する**: Tempo 2.10 は受信口の既定が `127.0.0.1` で、`tempo.yaml` の `endpoint: 0.0.0.0:4317/4318` を消すと他コンテナからのトレースが届かなくなる（ホストからは届くため気付きにくい）。
+- **healthcheck は無い**: 2.10 系のイメージは distroless（`sh` も `wget` も無い）のため、compose に healthcheck を置いていない。起動確認は `curl http://localhost:3200/ready` で行う（最初の問い合わせから 15 秒間は `waiting for 15s after being ready` が返る）。
 - **閲覧は Grafana**: Tempo 単体に UI はない。`--profile monitoring` で Grafana ごと起動。TraceID で検索する。
 - **保持は24時間**: 検証用に短く設定（`tempo.yaml` の `block_retention`）。長期保持は設定変更が必要。
 
