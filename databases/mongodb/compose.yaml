@@ -1,7 +1,8 @@
 # MongoDB — 単独起動: docker compose -f databases/mongodb/compose.yaml up mongodb
+# 8.0 系（EOL 2029-10）に固定。7 系のデータからの更新手順は docs/guides/06-mongodb.md を参照（#24）。
 services:
   mongodb:
-    image: mongo:7
+    image: mongo:8.0.40
     container_name: infra-mongodb
     profiles: [mongodb, nosql, all]
     environment:

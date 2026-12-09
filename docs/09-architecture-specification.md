@@ -35,7 +35,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 | MySQL | `mysql:8.4` |
 | MariaDB | `mariadb:11.4` |
 | PostgreSQL | `postgres:17` |
-| MongoDB | `mongo:7` |
+| MongoDB | `mongo:8.0.40`（8.0 系。EOL 2029-10） |
 | DynamoDB Local | `amazon/dynamodb-local:3.3.0` |
 | Redis | `redis:7-alpine` |
 | pgvector | `pgvector/pgvector:pg17`（postgres17 + vector 拡張） |
