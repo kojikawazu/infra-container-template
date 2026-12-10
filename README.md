@@ -38,7 +38,7 @@
 
 ## セットアップ
 
-前提: Docker Engine + Docker Compose v2.20 以上（`include` 機能を使用）。
+前提: Docker Engine + Docker Compose v2.20 以上（`include` 機能を使用）。構成の検証スクリプトを手元で動かす場合は jq も使う。
 
 ```bash
 cp .env.example .env   # 認証情報・ポートを必要に応じて編集
@@ -143,10 +143,10 @@ PostgreSQL / MySQL / MariaDB / pgvector は、`databases/<DB>/initdb/` 直下の
 
 ### 構成の検証
 
-Docker デーモン不要。終了コードで合否を返す（CI でもそのまま使える）。
+Docker デーモン不要。終了コードで合否を返す。PR と main への push では `.github/workflows/validate.yml` が同じスクリプトを実行する。
 
 ```bash
-bash scripts/validate-compose.sh         # compose の解決・profile のサービス集合・イメージタグ・ポート公開範囲 等
+bash scripts/validate-compose.sh         # compose の解決・profile のサービス集合・ポート公開範囲・権限・環境変数と .env.example・イメージタグ 等（要 jq）
 bash scripts/validate-gitignore.sh       # 追跡すべきファイル（initdb のスクリプト）と除外すべきファイル（鍵・.env 等）の判定
 bash scripts/check-secret-files.sh       # 鍵・認証情報・.env が Git に入る経路に無いか（CI と同じ判定）
 bash scripts/test-check-secret-files.sh  # 上の検査スクリプト自体のテスト
@@ -189,6 +189,7 @@ bash scripts/test-check-secret-files.sh  # 上の検査スクリプト自体の�
 │   ├── test-check-secret-files.sh  # 上の検査のテスト
 │   └── testdata/             # 秘匿ファイル / 紛らわしいが追跡してよいファイルの代表パス（上記テストで共有）
 ├── .github/workflows/
+│   ├── validate.yml          # 構成の検証スクリプトを PR で実行
 │   └── secret-scan.yml       # 秘匿情報の混入検出（ファイル名 + gitleaks）
 └── clients/
     └── adminer/  mongo-express/  dynamodb-admin/  redisinsight/  kafka-ui/  opensearch-dashboards/

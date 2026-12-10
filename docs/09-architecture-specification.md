@@ -78,6 +78,7 @@ DB コンテナ群 + 各 DB を覗く Web クライアントの2レイヤー構�
 
 <!-- 本テンプレはローカル検証が主目的。CI 連携が必要なら起動方法・ヘルスチェック待機を記述する -->
 
+- **Validate（`.github/workflows/validate.yml`）**: PR と main への push で、構成の検証スクリプト（`validate-compose.sh` / `validate-gitignore.sh` / `test-check-secret-files.sh`）を実行する。どれも Docker デーモン不要。ワークフローレベルの `paths` で絞らない。
 - **Secret scan（`.github/workflows/secret-scan.yml`）**: PR と main への push で、秘匿ファイルの追跡（ファイル名: `scripts/check-secret-files.sh`）と秘密の混入（内容・全履歴: gitleaks）を検査する。ワークフローレベルの `paths` で絞らない（必須チェックに入れたときに pending で止まらないようにするため）。詳細は [06 セキュリティ仕様書](06-security-specification.md)。
 
 ## 補足: ポート割り当て
