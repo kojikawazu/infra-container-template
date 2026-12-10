@@ -4,10 +4,13 @@
 
 ## テスト戦略
 
-本テンプレはアプリコードを持たないインフラ定義集のため、**「テスト」= compose 構成の妥当性検証**と位置づける。
+本テンプレはアプリコードを持たないインフラ定義集のため、**「テスト」= compose 構成と `.gitignore` の妥当性検証**と位置づける。
 `docker compose config` による静的検証で、Docker デーモンを起動せずに「定義が正しくマージ・解決でき、各 profile が意図通りにサービスを選択できる」ことを証明する。実行: `./scripts/validate-compose.sh`。
+あわせて `git check-ignore` による `.gitignore` の検証で、「追跡すべきファイルが無視されず、コミットしてはならないファイルが無視される」ことを証明する。実行: `./scripts/validate-gitignore.sh`。
 
 ## テストケース
+
+### compose 構成の検証（`scripts/validate-compose.sh`）
 
 `scripts/validate-compose.sh` が以下を検証する（詳細な分類は docs/test-design/ 追加時に整理）。
 
@@ -31,6 +34,19 @@
 | 異常系 | distroless の Loki / Tempo にシェル前提（`CMD-SHELL` / `wget`）の healthcheck が無い（置くと正常でも永久に unhealthy になる） |
 | 異常系 | 同一メジャー内で更新したイメージ（#25）が更新前のタグに戻っていない |
 
+### `.gitignore` の検証（`scripts/validate-gitignore.sh`）
+
+`git check-ignore --no-index` でパターンだけを判定する（ファイルが存在しなくてよい）。
+
+| 分類 | ケース |
+|------|--------|
+| 正常系 | 4 DB（postgres / mysql / mariadb / pgvector）の `initdb/001-schema.sql` / `002-seed.sh` が無視されない（初期化の再現性） |
+| 正常系 | テンプレ提供の `pgvector/initdb/01-enable-vector.sql` が無視されない |
+| 準正常系 | 4 DB の手元専用 `initdb/*.local.sql` / `*.local.sh` が無視される |
+| 準正常系 | 4 DB の実データ dump（`*.sql.gz` / `*.sql.xz` / `*.sql.zst` / `*.sql.bz2` / `*.dump`）が無視される |
+| 異常系 | 追跡済みのファイルが無視ルールに一致していない（`git ls-files -ci --exclude-standard` が空。一致はルールの書き過ぎか誤コミット） |
+| 異常系 | Git リポジトリの外など判定に失敗した場合に、「無視されない」と取り違えず失敗として扱う |
+
 > 比率の目安（正常系1 : 異常系2）は業務ロジック向けの指針。構成検証では意味のある異常系が限られるため、network/volume の存在確認など正常系が主となる。
 
 > 実行時の疎通（Fluentd → Loki へのログ到達、k6 → Prometheus への remote write 到達）は Docker デーモンが必要なため本スクリプトの対象外。手順は各ガイド（[20 Fluentd](guides/20-fluentd.md) / [21 k6](guides/21-k6.md)）の「使用例」で確認する。
@@ -43,4 +59,5 @@
 ## テストツール / 実行環境
 
 - Docker Compose v2.20+（`config --services`）。Bash スクリプト。Docker デーモン不要。
-- CI 連携時は `./scripts/validate-compose.sh` を実行（終了コードで合否判定）。
+- Git（`check-ignore --no-index`）。`.gitignore` の検証に使う。
+- CI 連携時は `./scripts/validate-compose.sh` と `./scripts/validate-gitignore.sh` を実行（終了コードで合否判定）。

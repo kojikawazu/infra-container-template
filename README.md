@@ -125,6 +125,31 @@ docker exec -it infra-redis redis-cli -a redispass
 docker exec -it infra-mongodb mongosh -u root -p rootpass
 ```
 
+### 初期化スクリプト（initdb）
+
+PostgreSQL / MySQL / MariaDB / pgvector は、`databases/<DB>/initdb/` 直下の `*.sql` / `*.sh` を**初回起動時（ボリュームが空のとき）だけ**ファイル名順に実行する。スキーマ作成・シードの再現に使うため、これらは**通常どおり Git で追跡する**。
+
+実データや秘密情報を含む初期化はコミットしない。次の名前にすると `.gitignore` で除外される:
+
+| 置き方 | 例 | 扱い |
+|---|---|---|
+| `*.sql` / `*.sh` | `001-schema.sql` / `002-seed.sh` | 追跡する（チームで共有） |
+| `*.local.*` | `900-seed.local.sql` / `900-import.local.sh` | 除外（手元専用。実行はされる） |
+| 圧縮 dump・pg_dump カスタム形式 | `dump.sql.gz` / `.xz` / `.zst` / `.bz2` / `.dump` | 除外（実データ・大容量） |
+
+> entrypoint は initdb **直下**しか実行しないため、手元専用のファイルはサブディレクトリではなく `.local.` の接尾辞で区別する。
+>
+> **pgvector は `02-` 以降の番号を付ける**。テンプレ提供の `01-enable-vector.sql`（`CREATE EXTENSION vector`）より先に実行されると `vector` 型が使えない。ファイル名順では `001-schema.sql` も `01-enable-vector.sql` より**前**に並ぶので注意。
+
+### 構成の検証
+
+Docker デーモン不要。終了コードで合否を返す（CI でもそのまま使える）。
+
+```bash
+bash scripts/validate-compose.sh    # compose の解決・profile のサービス集合・イメージタグ・ポート公開範囲 等
+bash scripts/validate-gitignore.sh  # 追跡すべきファイル（initdb のスクリプト）と除外すべきファイルの判定
+```
+
 ## ディレクトリ構成
 
 ```
@@ -135,8 +160,8 @@ docker exec -it infra-mongodb mongosh -u root -p rootpass
 ├── databases/
 │   ├── mssql/  mysql/  mariadb/  postgres/  mongodb/  dynamodb/  redis/  pgvector/
 │   │   └── compose.yaml      # 各DB（単独起動可）
-│   ├── {mysql,mariadb,postgres}/initdb/   # 初回起動時に実行する *.sql / *.sh
-│   └── pgvector/initdb/      # vector 拡張を有効化（テンプレ提供スクリプト）
+│   ├── {mysql,mariadb,postgres}/initdb/   # 初回起動時に実行する *.sql / *.sh（Git で追跡。手元専用は *.local.sql）
+│   └── pgvector/initdb/      # vector 拡張を有効化（テンプレ提供スクリプト）。追加スクリプトの扱いは同上
 ├── storage/rustfs/           # S3互換オブジェクトストレージ（旧 MinIO）
 ├── messaging/                # kafka/  rabbitmq/  メッセージング
 ├── mail/mailpit/             # メール送信テスト（SMTP受信→Web UI）
@@ -144,7 +169,9 @@ docker exec -it infra-mongodb mongosh -u root -p rootpass
 ├── emulators/                # bigquery/  localstack/  クラウドエミュレータ
 ├── monitoring/               # prometheus/  grafana/  loki/  tempo/  fluentd/  監視・ログ収集（自動プロビジョニング）
 ├── tools/k6/                 # 負荷試験（ワンショット）・scripts/ に試験スクリプト
-├── scripts/validate-compose.sh  # 構成検証テスト
+├── scripts/
+│   ├── validate-compose.sh   # 構成検証テスト（docker compose config）
+│   └── validate-gitignore.sh # .gitignore 検証テスト（git check-ignore）
 └── clients/
     └── adminer/  mongo-express/  dynamodb-admin/  redisinsight/  kafka-ui/  opensearch-dashboards/
         └── compose.yaml      # 各クライアント

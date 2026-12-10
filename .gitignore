@@ -9,8 +9,14 @@
 .idea/
 .vscode/
 
-# initdb の実データ（テンプレ用 .gitkeep / テンプレ提供スクリプトは残す）
-databases/*/initdb/*
-!databases/*/initdb/.gitkeep
-# pgvector の拡張有効化スクリプトはテンプレートの一部としてコミットする
-!databases/pgvector/initdb/01-enable-vector.sql
+# initdb: スキーマ・初期化スクリプト（*.sql / *.sh）は初期化の再現性のため Git で追跡する。
+# 実データや秘密情報を含む手元専用のファイルだけを除外する（scripts/validate-gitignore.sh で検証）。
+# 手元専用は *.local.sql / *.local.sh と命名する（entrypoint は initdb 直下しか実行しないため、
+# サブディレクトリではなく接尾辞で区別する）。
+databases/*/initdb/*.local.*
+# 実データの dump（圧縮形式・pg_dump のカスタム形式）
+databases/*/initdb/*.gz
+databases/*/initdb/*.xz
+databases/*/initdb/*.zst
+databases/*/initdb/*.bz2
+databases/*/initdb/*.dump
