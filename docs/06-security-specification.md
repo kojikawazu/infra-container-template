@@ -27,7 +27,15 @@
 - **Kafka**: 開発用に PLAINTEXT リスナー。LAN へ公開する場合は SASL_PLAINTEXT 等で認証を付与する。
 - **Prometheus の remote write 受信**: k6 の結果を受け取るため `--web.enable-remote-write-receiver` を有効化している。受信口（`/api/v1/write`）に認証は無く、到達できる者は任意のメトリクスを書き込める。loopback バインドで露出をホスト内に限定している。本番では受信口を無効化するか、認証付きリバースプロキシ（または Prometheus の `--web.config.file` による Basic 認証 + TLS）の背後に置く。
 - **Fluentd の入力（forward 24224 / HTTP 9880）**: 開発用に認証・TLS なしで受け付ける。到達できる者は任意のログを Loki に投入できる。loopback バインドで露出を限定している。本番では forward に `<security>`（shared_key 認証）と `<transport tls>` を設定し、HTTP 入力は不要なら無効化する。
-- シークレット・鍵ファイル・大容量バイナリはコミットしない（`.gitignore` で `.env*` を除外）。
+- シークレット・鍵ファイル・大容量バイナリはコミットしない。
+- **秘匿ファイルの除外（`.gitignore`）**: `.env` / `.env.*`（`*.example` のテンプレートは追跡）と、鍵・認証情報 `*.key` / `*.pem` / `*.p12` / `*.pfx` / `*.jks` / `*.keystore` / `id_rsa` / `id_dsa` / `id_ecdsa` / `id_ed25519` / `credentials.json` / `serviceAccountKey.json` を除外する。
+- **公開証明書・公開鍵との区別**: 公開証明書は `*.crt` / `*.cer`、公開鍵は `*.pub` で置けば追跡できる。`*.pem` は公開証明書と秘密鍵のどちらも入りうる形式のため、一律に除外する（公開証明書を PEM 形式で置きたい場合も拡張子を `.crt` にする）。拡張子が `.crt` でも中身に秘密鍵があれば、下記の gitleaks が検出する。
+- **混入の検出（CI: `.github/workflows/secret-scan.yml`）**: `.gitignore` は追跡済みのファイル（`git add -f`・無視ルール追加前のコミット）に効かないため、検出側を CI に置く。PR と main への push で常に実行する（`paths` で絞らない）。
+  - ファイル名: `scripts/check-secret-files.sh` が、追跡済み＋無視されていない未追跡のファイルを上記パターンで検査する。テンプレートと型定義（`*.example` / `*.sample` / `*.template` / `*.dist` / `*.env.d.ts`）は除く。
+  - 内容: gitleaks（版と SHA-256 を固定）で全履歴を走査する。検出値は `--redact` でログに出さない。
+  - `.gitignore` の除外範囲とファイル名検査の範囲は、`scripts/testdata/` の同じ一覧で両方を検証して揃える（`scripts/validate-gitignore.sh` / `scripts/test-check-secret-files.sh`）。
+- **混入したときの対処**: Git の履歴は追記型で、一度 push した秘密は追跡を外しても履歴に残る。対処は履歴の書き換えではなく**鍵・トークンのローテーション**（失効と再発行）を先に行う。
+- 導入時点（2026-12）で全履歴を走査し、秘匿ファイル・秘密の混入が 0 件であることを確認済み（ファイル名・gitleaks とも）。
 - **initdb の実データ・秘密情報はコミットしない**。スキーマ・初期化スクリプト（`databases/*/initdb/*.sql` / `*.sh`）は再現性のため追跡するが、実データや認証情報を含む初期化は `*.local.*`（例: `900-seed.local.sql`）に置く。`*.local.*` と圧縮 dump（`*.gz` / `*.xz` / `*.zst` / `*.bz2`）・`*.dump` は `.gitignore` で除外し、`scripts/validate-gitignore.sh` で検証する（詳細は [05 データ仕様書](05-data-specification.md#初期化スクリプトinitdb)）。
 
 ## 脆弱性対策
