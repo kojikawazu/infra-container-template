@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
+# jq のフィルタは単一引用符で渡す（$s 等は jq の変数で、シェルに展開させない）。
+# shellcheck disable=SC2016
 # compose 構成の検証テスト（Docker デーモン不要・`docker compose config` のみで完結）。
 # インフラテンプレの「テスト」= 構成定義が正しくマージ・解決でき、各 profile が意図通りに
 # サービスを選択できることの証明。CI でもローカルでも実行可能。
 #
 #   使い方: ./scripts/validate-compose.sh
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 pass=0
 fail=0
@@ -94,59 +96,125 @@ expected_profile_names="$(printf '%s\n' "${EXPECTED_PROFILES[@]}" | cut -d= -f1 
 actual_profile_names="$(docker compose config --profiles 2>/dev/null | sed '/^$/d' | LC_ALL=C sort | paste -sd, -)"
 check "defined profiles == expected profiles" "$expected_profile_names" "$actual_profile_names"
 
-echo "== 異常系: 可変タグのイメージが混入していない（再現性の担保）=="
-# `latest` 等の可変タグは中身が黙って変わり、再現性を壊す（.claude/rules/security.md）。
-# `docker compose config` の解決結果を見るため、include 先の記述漏れも検出できる。
-check "mutable image tags" 0 \
-  "$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:.*:(latest|[0-9]{4}-latest)$' | wc -l | tr -d ' ')"
-check "untagged images" 0 \
-  "$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:\s*[^:]+$' | wc -l | tr -d ' ')"
+echo "== 前提: 解決済みの設定を構造化データ（JSON）で取得できる（#18）=="
+# 以降の不変条件は `docker compose config --format json` を jq で判定する。行単位の grep と違い、
+# YAML の書き方（短縮形・長形式・引用符）に左右されず、include 先の記述も解決済みの形で見られる。
+# 取得に失敗したら NO_JSON を返し、「違反 0 件」と取り違えて PASS しないようにする。
+NO_JSON="no-json"
+CFG_JSON=""
+if command -v jq >/dev/null 2>&1; then
+  CFG_JSON="$(docker compose --profile all --profile k6 config --format json 2>/dev/null)" || CFG_JSON=""
+  check "jq is installed" yes yes
+else
+  check "jq is installed" yes no
+fi
+json_ok=no
+jq -e '(.services | length) > 0' <<<"$CFG_JSON" >/dev/null 2>&1 && json_ok=yes
+check "docker compose config --format json resolves services" yes "$json_ok"
+q() { # q <jq のフィルタ> [jq の引数...]: 解決済み設定に jq を当てる。取得できていなければ NO_JSON。
+  if [ "$json_ok" != yes ]; then echo "$NO_JSON"; return; fi
+  jq -r "$@" <<<"$CFG_JSON"
+}
+expect_none() { # expect_none <説明> <違反の一覧（1 行 1 件）>: 違反を表示し、0 件であることを確かめる。
+  if [ "$2" = "$NO_JSON" ]; then check "$1" 0 "$NO_JSON"; return; fi
+  [ -z "$2" ] || printf '%s\n' "$2" | sed 's/^/    -> /'
+  check "$1" 0 "$(printf '%s' "$2" | grep -c . || true)"
+}
 
-echo "== 異常系: 一部指定のタグが混入していない（#26）=="
-# postgres:17 / redis:7-alpine のような一部指定は、新しい版が出るたびに中身が変わる
+echo "== 異常系: 全サービスの公開ポートが 127.0.0.1 にバインドされている（#18）=="
+# 0.0.0.0 公開は同一 LAN の他端末から到達できる（.claude/rules/security.md）。サービスを足しても自動で対象になる。
+published_total="$(q '[.services[] | (.ports // [])[] | select(.published != null)] | length')"
+check "published ports exist" yes "$([ "$published_total" -gt 0 ] 2>/dev/null && echo yes || echo no)"
+expect_none "ports not bound to 127.0.0.1" \
+  "$(q '.services | to_entries[] | .key as $s | (.value.ports // [])[]
+        | select(.published != null and .host_ip != "127.0.0.1")
+        | "\($s) \(.host_ip // "0.0.0.0"):\(.published) -> \(.target)"')"
+check "k6 publishes no host ports" 0 \
+  "$(q '[(.services.k6.ports // [])[] | select(.published != null)] | length')"
+
+echo "== 異常系: 禁止された権限設定が無い（#18）=="
+# 既定で使わないもの（.claude/rules/security.md）: privileged・ホストの名前空間・docker.sock・ホストパスへの書き込み。
+expect_none "privileged: true" \
+  "$(q '.services | to_entries[] | select(.value.privileged == true) | .key')"
+expect_none "host namespaces (network_mode / pid / ipc = host)" \
+  "$(q '.services | to_entries[] | .key as $s | .value | to_entries[]
+        | select((.key == "network_mode" or .key == "pid" or .key == "ipc") and .value == "host")
+        | "\($s) \(.key)=host"')"
+# docker.sock のマウントはコンテナからホストの Docker を操作できる（実質ホスト権限）。LocalStack は opt-in でコメントアウト。
+expect_none "docker.sock mounts" \
+  "$(q '.services | to_entries[] | .key as $s | (.value.volumes // [])[]
+        | select(((.source // "") | test("docker\\.sock")) or ((.target // "") | test("docker\\.sock")))
+        | "\($s) \(.source) -> \(.target)"')"
+expect_none "writable bind mounts (host paths must be read_only)" \
+  "$(q '.services | to_entries[] | .key as $s | (.value.volumes // [])[]
+        | select(.type == "bind" and (.read_only // false) != true)
+        | "\($s) \(.source) -> \(.target)"' | sed "s#$(pwd)/#./#")"
+# root 実行は理由を docs/06-security-specification.md に記載したサービスだけに許す。
+#   - dynamodb: named volume への書き込み権限の確保（イメージ既定ユーザーでは書けない）
+ROOT_ALLOWED="dynamodb"
+expect_none "root users outside the allowlist ($ROOT_ALLOWED)" \
+  "$(q --arg allow "$ROOT_ALLOWED" '($allow | split(" ")) as $ok | .services | to_entries[]
+        | select(((.value.user // "") | tostring | test("^(root|0)(:|$)")) and (.key as $k | $ok | index($k) | not))
+        | "\(.key) user=\(.value.user)"')"
+
+echo "== 異常系: compose が参照する環境変数と .env.example が一致する（#18）=="
+# 参照元は Git で追跡している compose ファイル（解決前の ${VAR}）。任意の変数は .env.example に
+# `# VAR=` とコメントで載せればよい（例: LOCALSTACK_AUTH_TOKEN）。
+compose_files="$(git ls-files '*compose.yaml' 2>/dev/null)"
+ref_vars="$(printf '%s\n' "$compose_files" | sed '/^$/d' | xargs grep -hoE '\$\{[A-Za-z_][A-Za-z0-9_]*' 2>/dev/null \
+  | sed 's/^\${//' | LC_ALL=C sort -u)"
+example_vars="$(grep -oE '^#?[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=' .env.example 2>/dev/null \
+  | sed -E 's/^#?[[:space:]]*//; s/=$//' | LC_ALL=C sort -u)"
+# どちらかが空だと下の比較が意味を持たない（読み取り失敗を「差分なし」と取り違えない）。
+check "compose references variables" yes "$([ -n "$ref_vars" ] && echo yes || echo no)"
+check ".env.example defines variables" yes "$([ -n "$example_vars" ] && echo yes || echo no)"
+expect_none "variables referenced by compose but missing from .env.example" \
+  "$(LC_ALL=C comm -23 <(printf '%s\n' "$ref_vars") <(printf '%s\n' "$example_vars") | sed '/^$/d')"
+# COMPOSE_* は Compose の CLI 自身が .env から読む組み込み変数（例: COMPOSE_PROFILES）。${} では参照されない。
+expect_none "variables in .env.example not referenced by compose (stale)" \
+  "$(LC_ALL=C comm -13 <(printf '%s\n' "$ref_vars") <(printf '%s\n' "$example_vars") | sed '/^$/d' | grep -v '^COMPOSE_' || true)"
+# 中括弧なしの $VAR は上の照合をすり抜ける。コンテナ側で展開させる $$VAR（エスケープ）は対象外。
+expect_none "bare \$VAR interpolation in compose files (use \${VAR})" \
+  "$(printf '%s\n' "$compose_files" | sed '/^$/d' | xargs grep -nE '(^|[^$])\$[A-Za-z_]' 2>/dev/null || true)"
+
+echo "== 異常系: イメージタグが完全なバージョンで固定されている（再現性の担保・#26 / #18）=="
+# `latest` 等の可変タグや一部指定（postgres:17 / redis:7-alpine）は、新しい版が出るたびに中身が変わる
 # （実例: pgvector:pg17 が 2026-12-08 に 0.8.x から 1.0.0 へ切り替わった）。
-# タグに X.Y.Z の完全なバージョンを含むことを求める。版の番号体系が異なる 2 つだけを例外とする:
+# タグに X.Y.Z の完全なバージョンを含むことを求める。digest 固定（@sha256:）は中身が変わらないので可。
+# 版の番号体系が異なる 2 つだけを例外とする:
 #   - postgres: v10 以降は MAJOR.MINOR が完全な版（17.12）
 #   - MSSQL: CU 番号付きタグ（2022-CU27-ubuntu-22.04）
-partial_images="$(docker compose --profile all config 2>/dev/null | grep -E '^\s+image:' \
-  | grep -vE ':[^:]*[0-9]+\.[0-9]+\.[0-9]+[^:]*$' \
-  | grep -vE '^\s+image:\s*postgres:[0-9]+\.[0-9]+(-[a-z0-9]+)?$' \
-  | grep -vE '^\s+image:\s*mcr\.microsoft\.com/mssql/server:[0-9]{4}-CU[0-9]+-ubuntu-[0-9]+\.[0-9]+$' || true)"
-[ -z "$partial_images" ] || printf '%s\n' "$partial_images" | sed 's/^ */    -> /'
-check "partially pinned image tags" 0 "$(printf '%s' "$partial_images" | grep -c 'image:' || true)"
-
-echo "== 異常系: 新規・置換サービスのホストポートが loopback 以外に公開されていない =="
-# 公開ポート数（published）と 127.0.0.1 バインド数が一致しなければ、0.0.0.0 公開が混入している。
-check_loopback_ports() { # check_loopback_ports <service>
-  local cfg published
-  cfg="$(docker compose --profile "$1" config "$1" 2>/dev/null)"
-  published="$(printf '%s\n' "$cfg" | grep -cE '^\s+published:')"
-  # 設定の解決に失敗すると両方 0 になり一致してしまうため、公開ポートがあること自体も確かめる。
-  check "$1 has published ports" yes "$([ "$published" -gt 0 ] && echo yes || echo no)"
-  check "$1 ports bound to 127.0.0.1" "$published" \
-    "$(printf '%s\n' "$cfg" | grep -cE '^\s+host_ip: 127\.0\.0\.1$')"
-}
-check_loopback_ports fluentd
-check_loopback_ports rustfs
-check_loopback_ports kafka-ui
-check_loopback_ports mongodb
-check "k6 publishes no host ports" 0 \
-  "$(docker compose --profile k6 config k6 2>/dev/null | grep -cE '^\s+published:')"
+images="$(q '.services | to_entries[] | "\(.key) \(.value.image // "<none>")"')"
+check "images resolved" yes "$([ "$images" != "$NO_JSON" ] && [ -n "$images" ] && echo yes || echo no)"
+mutable_images=""; untagged_images=""; partial_images=""
+if [ "$images" = "$NO_JSON" ]; then
+  mutable_images="$NO_JSON"; untagged_images="$NO_JSON"; partial_images="$NO_JSON"
+else
+  while read -r svc img; do
+    [ -n "$svc" ] || continue
+    case "$img" in *@sha256:*) continue ;; esac
+    name_tag="${img##*/}" # レジストリのポート（localhost:5000/...）をタグと取り違えない
+    if [[ "$name_tag" != *:* ]]; then untagged_images+="$svc $img"$'\n'; continue; fi
+    tag="${name_tag##*:}"
+    if [[ "$tag" =~ ^([0-9]{4}-)?latest$ ]]; then mutable_images+="$svc $img"$'\n'; continue; fi
+    [[ "$tag" =~ [0-9]+\.[0-9]+\.[0-9]+ ]] && continue
+    [[ "$img" =~ ^postgres:[0-9]+\.[0-9]+(-[a-z0-9]+)?$ ]] && continue
+    [[ "$img" =~ ^mcr\.microsoft\.com/mssql/server:[0-9]{4}-CU[0-9]+-ubuntu-[0-9]+\.[0-9]+$ ]] && continue
+    partial_images+="$svc $img"$'\n'
+  done <<<"$images"
+fi
+expect_none "mutable image tags (latest)" "${mutable_images%$'\n'}"
+expect_none "untagged images" "${untagged_images%$'\n'}"
+expect_none "partially pinned image tags" "${partial_images%$'\n'}"
 
 echo "== 異常系: 取得できなくなった MinIO イメージが残っていない（#14）=="
 # minio/minio は上流 archive により公式イメージが取得不能。1 つでも残ると --profile all が起動できない。
-check "no minio/minio image" 0 \
-  "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*(quay\.io/)?minio/minio:')"
+expect_none "minio/minio images" "$( [ "$images" = "$NO_JSON" ] && echo "$NO_JSON" || grep -E ' (quay\.io/)?minio/minio(:|@|$)' <<<"$images" || true)"
 
 echo "== MongoDB は 8.0 系の完全なバージョンに固定する（#24）=="
-# 一部指定（mongo:7 / mongo:8）の検出は汎用の「一部指定のタグ」チェック（#26）が担う。ここでは 8.0 系であることを見る。
-mongo_cfg="$(docker compose --profile mongodb config mongodb 2>/dev/null)"
-check "mongodb image pinned to mongo:8.0.<patch>" 1 \
-  "$(printf '%s\n' "$mongo_cfg" | grep -cE '^\s+image:\s*mongo:8\.0\.[0-9]+$')"
-
-echo "== 異常系: RustFS を root で動かしていない（イメージ既定の非 root ユーザーを使う）=="
-check "rustfs runs as non-root" 0 \
-  "$(docker compose --profile rustfs config rustfs 2>/dev/null | grep -cE '^\s+user:\s*\"?(root|0)')"
+# 一部指定（mongo:7 / mongo:8）の検出は上の「一部指定のタグ」が担う。ここでは 8.0 系であることを見る。
+check "mongodb image pinned to mongo:8.0.<patch>" yes \
+  "$([[ "$(q '.services.mongodb.image // ""')" =~ ^mongo:8\.0\.[0-9]+$ ]] && echo yes || echo no)"
 
 echo "== 異常系: k6 の送信先 Prometheus が remote write を受信できる =="
 # 受信口が無効だと k6 の送信は 404 で失敗し、試験は成功したように見えて結果だけ欠落する。
@@ -171,8 +239,7 @@ check "tempo has no shell-based healthcheck" 0 \
   "$(docker compose --profile tempo config tempo 2>/dev/null | grep -cE 'CMD-SHELL|wget')"
 
 echo "== 異常系: 同一メジャー内の更新前のタグに戻っていない（#25）=="
-check "no pre-#25 image tags" 0 \
-  "$(docker compose --profile all config 2>/dev/null | grep -cE '^\s+image:\s*(grafana/loki:3\.1\.1|grafana/tempo:2\.6\.1|opensearchproject/opensearch(-dashboards)?:2\.17\.1|axllent/mailpit:v1\.30\.6|grafana/grafana:13\.1\.1|prom/prometheus:v3\.13\.2|apache/kafka:4\.3\.1|redis/redisinsight:3\.8\.0|mcr\.microsoft\.com/mssql/server:2022-CU26-ubuntu-22\.04|amazon/dynamodb-local:3\.3\.0|adminer:5\.5\.0)$')"
+expect_none "pre-#25 image tags" "$( [ "$images" = "$NO_JSON" ] && echo "$NO_JSON" || grep -E ' (grafana/loki:3\.1\.1|grafana/tempo:2\.6\.1|opensearchproject/opensearch(-dashboards)?:2\.17\.1|axllent/mailpit:v1\.30\.6|grafana/grafana:13\.1\.1|prom/prometheus:v3\.13\.2|apache/kafka:4\.3\.1|redis/redisinsight:3\.8\.0|mcr\.microsoft\.com/mssql/server:2022-CU26-ubuntu-22\.04|amazon/dynamodb-local:3\.3\.0|adminer:5\.5\.0)$' <<<"$images" || true)"
 
 echo
 echo "結果: PASS=$pass FAIL=$fail"

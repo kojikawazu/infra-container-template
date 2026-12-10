@@ -10,6 +10,7 @@
   - `localhost` からの接続性は変わらず、**同一LAN上の他端末からはアクセス不可**。
   - 開発機をカフェ・社内LAN等の共有ネットワークに繋いだ際の意図しない公開を防ぐ。
   - 外部からアクセスさせたい場合のみ、当該サービスのポートを明示的に `0.0.0.0` バインドへ変更する。
+  - `scripts/validate-compose.sh` が全サービスの公開ポートを検査する（CI で PR ごとに実行）。`0.0.0.0` へ変更する場合は検査の期待値もあわせて見直し、理由を PR に書く。
 
 ## 認証
 
@@ -42,5 +43,6 @@
 
 - **LocalStack の `docker.sock` マウントは既定で無効**。マウントするとコンテナからホストの Docker を操作できる（実質ホスト権限＝コンテナエスケープ/ホストRCE 相当）ため、Lambda 実行が必要なときだけ opt-in する。
 - **DynamoDB Local は `user: root`** で動作（named volume への書き込み権限確保のため）。privileged でもホストマウントでもなく、ポートは loopback のため影響は限定的。非 root 化するには volume の chown（init コンテナ等）が必要。
-- イメージはすべて完全なバージョンタグで固定する（再現性・既知脆弱性の回避）。`latest` だけでなく、`postgres:17`・`redis:7-alpine` のような一部指定のタグも使わない（新しい版が出るたびに中身が変わる）。版の番号体系が異なるものはその体系での完全な版で固定する（postgres は `17.12`、MSSQL は CU 番号付きの `2022-CU27-ubuntu-22.04`）。`scripts/validate-compose.sh` が一部指定のタグを検出する。
+- **コンテナ権限の不変条件は自動で検証する**（`scripts/validate-compose.sh`、CI で PR ごとに実行）: `privileged: true`・ホストの名前空間（`network_mode` / `pid` / `ipc` = `host`）・`docker.sock` のマウント・書き込み可能な bind mount が無いこと、`user: root` が許可リスト（現在は dynamodb のみ）に限られること。opt-in で例外を入れる場合は、検査の許可リストとこの節を同じ PR で更新する。
+- イメージはすべて完全なバージョンタグで固定する（再現性・既知脆弱性の回避）。`latest` だけでなく、`postgres:17`・`redis:7-alpine` のような一部指定のタグも使わない（新しい版が出るたびに中身が変わる）。版の番号体系が異なるものはその体系での完全な版で固定する（postgres は `17.12`、MSSQL は CU 番号付きの `2022-CU27-ubuntu-22.04`）。`scripts/validate-compose.sh` が解決済み設定（JSON）の `image` から可変・タグなし・一部指定のタグを検出する。
 - **上流が開発を終了したイメージは置き換える**。固定タグでも配布元が消えると取得できなくなり、脆弱性修正も届かない。例: MinIO は上流 archive・公式イメージ取得不能かつ CVE-2025-62506（High）の修正版が入手できないため、RustFS（`rustfs/rustfs`、Apache-2.0、非 root 実行）に置き換えた。

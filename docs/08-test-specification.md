@@ -22,12 +22,20 @@
 | 準正常系 | profile 未指定では 0 サービス（意図的な選択を強制する仕様の証明） |
 | 異常系 | 未知の profile を指定しても 0 サービス（安全に空集合を返す） |
 | 異常系 | compose が定義する profile の集合が `EXPECTED_PROFILES` と一致する（期待サービスを定めない profile の追加を検出する） |
-| 異常系 | 可変タグ（`latest` 等）・タグなしのイメージが混入していない |
+| 異常系 | 前提: jq があり、解決済みの設定（`--profile all --profile k6 config --format json`）を取得できる。取得できなければ以降の検査は `no-json` で FAIL し、「違反 0 件」と取り違えない |
+| 異常系 | 可変タグ（`latest` 等）・タグなしのイメージが混入していない（JSON の `.services[].image` で判定。digest 固定 `@sha256:` は可） |
 | 正常系 | MongoDB のイメージが `mongo:8.0.<パッチ>` の完全なバージョンで固定されている |
-| 異常系 | 新規・置換・更新サービス（fluentd / rustfs / kafka-ui / mongodb）の公開ポートがすべて `127.0.0.1` バインド、k6 はホストポートを公開しない |
+| 異常系 | **全サービス**の公開ポートがすべて `127.0.0.1` バインド（公開ポートが 1 件以上あることも確認）、k6 はホストポートを公開しない |
+| 異常系 | `privileged: true` が無い |
+| 異常系 | ホストの名前空間（`network_mode` / `pid` / `ipc` が `host`）を使わない |
+| 異常系 | `docker.sock` をマウントしていない（LocalStack は opt-in でコメントアウト） |
+| 異常系 | bind mount（ホストパス）がすべて `read_only` |
+| 異常系 | `user: root` / `0` は許可リスト（dynamodb。理由は 06 セキュリティ仕様書）のサービスだけ |
+| 異常系 | compose が参照する `${VAR}` がすべて `.env.example` にある（任意の変数は `# VAR=` のコメントでよい） |
+| 異常系 | `.env.example` のキーがすべて compose から参照されている（使われなくなった変数を残さない。Compose 自身が読む `COMPOSE_*` は除く） |
+| 異常系 | compose ファイルに中括弧なしの `$VAR` 参照が無い（上の照合をすり抜けるため。`$$VAR` のエスケープは除く） |
 | 異常系 | 取得不能になった `minio/minio` イメージが残っていない（1 つでも残ると `--profile all` が起動できない） |
-| 異常系 | 一部指定のタグ（`postgres:17` / `redis:7-alpine` / `mongo:8` 等）が 1 つも無い。タグに `X.Y.Z` の完全なバージョンを含むことを求め、例外は版の番号体系が異なる postgres（`MAJOR.MINOR` が完全な版: `17.12`）と MSSQL の CU 番号付きタグ（`2022-CU27-ubuntu-22.04`）のみ |
-| 異常系 | RustFS を `user: root` で動かしていない（イメージ既定の非 root ユーザーを使う） |
+| 異常系 | 一部指定のタグ（`postgres:17` / `redis:7-alpine` / `mongo:8` 等）が 1 つも無い（JSON の `.services[].image` で判定）。タグに `X.Y.Z` の完全なバージョンを含むことを求め、例外は版の番号体系が異なる postgres（`MAJOR.MINOR` が完全な版: `17.12`）と MSSQL の CU 番号付きタグ（`2022-CU27-ubuntu-22.04`）のみ |
 | 異常系 | Prometheus の remote write 受信口が有効（無効だと k6 の結果が黙って欠落する） |
 | 異常系 | Tempo の OTLP 受信口（gRPC 4317 / HTTP 4318）が `0.0.0.0` で待ち受ける（Tempo 2.10 は既定が `127.0.0.1` で、明示を消すと他コンテナからのトレースが黙って届かない） |
 | 異常系 | Loki のボリューム（`loki-data`）が実際の保存先 `/loki`（イメージ同梱設定の `path_prefix`）にマウントされている（外すとコンテナ再作成でログが消える） |
@@ -78,7 +86,8 @@
 
 ## テストツール / 実行環境
 
-- Docker Compose v2.20+（`config --services`）。Bash スクリプト。Docker デーモン不要。
+- Docker Compose v2.20+（`config --services` / `config --format json`）。Bash スクリプト。Docker デーモン不要。
+- jq。`validate-compose.sh` が解決済み設定（JSON）の判定に使う（無ければ FAIL）。
 - Git（`check-ignore --no-index`）。`.gitignore` の検証に使う。
-- CI 連携時は `./scripts/validate-compose.sh` と `./scripts/validate-gitignore.sh` を実行（終了コードで合否判定）。
+- CI: `.github/workflows/validate.yml` が PR・main への push で `validate-compose.sh` / `validate-gitignore.sh` / `test-check-secret-files.sh` を常に実行する（終了コードで合否判定。`paths` で絞らない）。
 - 秘匿情報の混入検出は `.github/workflows/secret-scan.yml` が PR・main への push で常に実行する（`scripts/check-secret-files.sh` + gitleaks）。

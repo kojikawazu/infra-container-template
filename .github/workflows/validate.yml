@@ -1,0 +1,38 @@
+# 構成の検証テストを PR で強制する（#18）。どれも Docker デーモン不要（docker compose config / git のみ）。
+#   - validate-compose.sh:       compose の解決・profile のサービス集合・ポート公開範囲・権限・環境変数・イメージタグ
+#   - validate-gitignore.sh:     追跡すべきファイル / 除外すべきファイルの判定
+#   - test-check-secret-files.sh: 秘匿ファイル検査（secret-scan.yml が使う）自体のテスト
+#
+# どのファイルの変更でも不変条件は壊れうるため、ワークフローレベルの paths / paths-ignore で絞らない。
+# 絞ると、ブランチ保護の必須チェックに入れたときに起動せず pending のまま残り、PR がマージできなくなる。
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show tool versions
+        # include を使うため Docker Compose v2.20 以上が必要。jq は validate-compose.sh が使う。
+        run: |
+          docker compose version
+          jq --version
+          git --version
+      - name: Validate compose
+        run: bash scripts/validate-compose.sh
+      - name: Validate .gitignore
+        run: bash scripts/validate-gitignore.sh
+      - name: Test secret file checker
+        run: bash scripts/test-check-secret-files.sh
