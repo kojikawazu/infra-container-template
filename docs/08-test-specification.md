@@ -44,8 +44,28 @@
 | 正常系 | テンプレ提供の `pgvector/initdb/01-enable-vector.sql` が無視されない |
 | 準正常系 | 4 DB の手元専用 `initdb/*.local.sql` / `*.local.sh` が無視される |
 | 準正常系 | 4 DB の実データ dump（`*.sql.gz` / `*.sql.xz` / `*.sql.zst` / `*.sql.bz2` / `*.dump`）が無視される |
+| 準正常系 | 鍵・認証情報・`.env` の代表パス（`scripts/testdata/secret-files.txt`）が無視される |
+| 正常系 | 公開証明書（`*.crt` / `*.cer`）・公開鍵（`*.pub`）・テンプレート（`*.example`）・紛らわしい名前のコード（`scripts/testdata/non-secret-files.txt`）が無視されない |
 | 異常系 | 追跡済みのファイルが無視ルールに一致していない（`git ls-files -ci --exclude-standard` が空。一致はルールの書き過ぎか誤コミット） |
+| 異常系 | 共有フィクスチャ（`scripts/testdata/*.txt`）が 1 件以上ある（消える・空になると検査 0 件のまま PASS するため） |
 | 異常系 | Git リポジトリの外など判定に失敗した場合に、「無視されない」と取り違えず失敗として扱う |
+
+### 秘匿ファイル検査の検証（`scripts/test-check-secret-files.sh`）
+
+`scripts/check-secret-files.sh` を、一時的な Git リポジトリに対して実行して終了コードと出力を確かめる。
+
+| 分類 | ケース |
+|------|--------|
+| 正常系 | 秘匿ファイルが無いリポジトリでは終了コード 0 |
+| 正常系 | 公開証明書・公開鍵・テンプレート・型定義（`*.env.d.ts`）・`.env.sample` / `.template` / `.dist` を検出しない |
+| 正常系 | このリポジトリの追跡済み・未追跡ファイルに秘匿ファイルが無い |
+| 準正常系 | `.gitignore` で無視されている未追跡の秘匿ファイル（手元の `.env` や鍵）は検出しない |
+| 異常系 | 無視されていない秘匿ファイルを、`scripts/testdata/secret-files.txt` の 1 件ずつについて終了コード 1 で検出し、パスを表示する（`.gitignore` と同じ一覧で範囲の一致を保証） |
+| 異常系 | `git add -f` で追跡された鍵・`.env` を検出する（`.gitignore` は追跡済みに効かない） |
+| 異常系 | Git リポジトリの外では終了コード 2 で失敗する（判定できないのに通さない） |
+| 異常系 | 共有フィクスチャが 1 件以上ある |
+
+> 内容の検査（gitleaks）は CI（`.github/workflows/secret-scan.yml`）で全履歴に対して実行する。導入時にローカルで全履歴・作業ツリーを走査して 0 件であること、偽の AWS キーと秘密鍵を入れた一時リポジトリでは検出（終了コード 1）されることを確認した。
 
 > 比率の目安（正常系1 : 異常系2）は業務ロジック向けの指針。構成検証では意味のある異常系が限られるため、network/volume の存在確認など正常系が主となる。
 
@@ -61,3 +81,4 @@
 - Docker Compose v2.20+（`config --services`）。Bash スクリプト。Docker デーモン不要。
 - Git（`check-ignore --no-index`）。`.gitignore` の検証に使う。
 - CI 連携時は `./scripts/validate-compose.sh` と `./scripts/validate-gitignore.sh` を実行（終了コードで合否判定）。
+- 秘匿情報の混入検出は `.github/workflows/secret-scan.yml` が PR・main への push で常に実行する（`scripts/check-secret-files.sh` + gitleaks）。

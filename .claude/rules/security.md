@@ -14,9 +14,11 @@ globs:
 
 ## シークレット管理
 
-- 認証情報・接続情報は `.env` に置く。`.env` は Git 管理外（`.gitignore` で `.env*` を除外、`.env.example` のみ例外）。
+- 認証情報・接続情報は `.env` に置く。`.env` は Git 管理外（`.gitignore` で `.env*` を除外、`*.example` のテンプレートのみ例外）。
 - **`.env.example` に実在の認証情報を書かない**。既知のダミー値（例: `admin`/`admin`）のみを置く。
-- シークレット・鍵ファイル（`*.pem` / `*.key` 等）・大容量バイナリをコミットしない。
+- シークレット・鍵ファイル（`*.pem` / `*.key` 等）・大容量バイナリをコミットしない。鍵・認証情報のパターンは `.gitignore` で除外し、`scripts/check-secret-files.sh`（ファイル名）と gitleaks（内容・全履歴）を CI で実行して検出する。
+- **公開証明書は `*.crt` / `*.cer`、公開鍵は `*.pub` で置く**（追跡してよい）。`*.pem` は秘密鍵も入りうるため一律に除外する。除外パターンを変えるときは `scripts/check-secret-files.sh` の検出と `scripts/testdata/` の一覧を同じ PR で揃える。
+- **秘密を push してしまったら、鍵・トークンをローテーションする**。履歴の書き換えや `.gitignore` への追加では、すでに取得された値は取り消せない。
 - 環境変数を追加・変更・削除したら `.env.example` を同一 PR で更新する（[documentation.md](documentation.md) の影響マップ）。
 
 ## コンテナ権限

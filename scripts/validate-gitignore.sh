@@ -54,6 +54,25 @@ for ext in sql.gz sql.xz sql.zst sql.bz2 dump; do
   done
 done
 
+# フィクスチャ（1 行 1 パス。# と空行は無視）を読む。scripts/test-check-secret-files.sh と共有する。
+read_fixture() { grep -vE '^[[:space:]]*(#|$)' "$1"; }
+# フィクスチャが消える・空になると下のループが 0 回で終わり、検査しないまま PASS してしまう。
+for fx in scripts/testdata/secret-files.txt scripts/testdata/non-secret-files.txt; do
+  check "$fx has entries" yes "$([ "$(read_fixture "$fx" 2>/dev/null | grep -c .)" -gt 0 ] && echo yes || echo no)"
+done
+
+echo "== 準正常系: 鍵・認証情報・.env は無視される（#17）=="
+# 誤って git add しても index に入らないこと。対になる検出（追跡済みでも落とす）は check-secret-files.sh。
+while IFS= read -r path; do
+  check "$path is ignored" ignored "$(ignore_state "$path")"
+done < <(read_fixture scripts/testdata/secret-files.txt)
+
+echo "== 正常系: 公開証明書・公開鍵・テンプレート・紛らわしい名前のコードは無視されない（#17）=="
+# *.pem は公開証明書と秘密鍵のどちらも入りうるため一律に無視する。公開証明書は *.crt / *.cer で置く。
+while IFS= read -r path; do
+  check "$path is tracked" tracked "$(ignore_state "$path")"
+done < <(read_fixture scripts/testdata/non-secret-files.txt)
+
 echo "== 異常系: 追跡済みのファイルが無視ルールに一致していない =="
 # 一致していると、.gitignore の意図とリポジトリの中身が食い違っている（ルールの書き過ぎか、誤コミット）。
 tracked_ignored="$(git ls-files -ci --exclude-standard 2>/dev/null)"

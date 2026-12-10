@@ -146,9 +146,22 @@ PostgreSQL / MySQL / MariaDB / pgvector は、`databases/<DB>/initdb/` 直下の
 Docker デーモン不要。終了コードで合否を返す（CI でもそのまま使える）。
 
 ```bash
-bash scripts/validate-compose.sh    # compose の解決・profile のサービス集合・イメージタグ・ポート公開範囲 等
-bash scripts/validate-gitignore.sh  # 追跡すべきファイル（initdb のスクリプト）と除外すべきファイルの判定
+bash scripts/validate-compose.sh         # compose の解決・profile のサービス集合・イメージタグ・ポート公開範囲 等
+bash scripts/validate-gitignore.sh       # 追跡すべきファイル（initdb のスクリプト）と除外すべきファイル（鍵・.env 等）の判定
+bash scripts/check-secret-files.sh       # 鍵・認証情報・.env が Git に入る経路に無いか（CI と同じ判定）
+bash scripts/test-check-secret-files.sh  # 上の検査スクリプト自体のテスト
 ```
+
+### 秘匿情報の混入検出（CI）
+
+`.github/workflows/secret-scan.yml` が PR と main への push のたびに 2 段で検査する。
+
+| ジョブ | 見るもの | 検出例 |
+|---|---|---|
+| Secret files (by name) | 追跡済みファイルの名前（`scripts/check-secret-files.sh`） | `config/master.key` / `certs/server.pem` / `front/.env.local` |
+| Secret content (gitleaks) | 全履歴の内容（gitleaks） | `.crt` に紛れた秘密鍵、コードに直書きしたトークン |
+
+> 鍵・`.env` は `.gitignore` でも除外しているが、`.gitignore` は追跡済みのファイル（`git add -f` 等）には効かない。**一度 push した秘密は履歴から消えないため、検出されたら鍵・トークンをローテーションする**。公開証明書は `*.crt` / `*.cer`、公開鍵は `*.pub` で置けば追跡できる（`*.pem` は秘密鍵も入りうるため一律に除外）。
 
 ## ディレクトリ構成
 
@@ -171,7 +184,12 @@ bash scripts/validate-gitignore.sh  # 追跡すべきファイル（initdb の�
 ├── tools/k6/                 # 負荷試験（ワンショット）・scripts/ に試験スクリプト
 ├── scripts/
 │   ├── validate-compose.sh   # 構成検証テスト（docker compose config）
-│   └── validate-gitignore.sh # .gitignore 検証テスト（git check-ignore）
+│   ├── validate-gitignore.sh # .gitignore 検証テスト（git check-ignore）
+│   ├── check-secret-files.sh # 秘匿ファイルの混入検査（CI でも実行）
+│   ├── test-check-secret-files.sh  # 上の検査のテスト
+│   └── testdata/             # 秘匿ファイル / 紛らわしいが追跡してよいファイルの代表パス（上記テストで共有）
+├── .github/workflows/
+│   └── secret-scan.yml       # 秘匿情報の混入検出（ファイル名 + gitleaks）
 └── clients/
     └── adminer/  mongo-express/  dynamodb-admin/  redisinsight/  kafka-ui/  opensearch-dashboards/
         └── compose.yaml      # 各クライアント

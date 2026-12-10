@@ -1,7 +1,24 @@
-# 環境変数（シークレット）
+# 環境変数（シークレット）。テンプレート（*.example）だけを追跡する。
 .env
 .env.*
 !.env.example
+!.env.*.example
+
+# 鍵・認証情報（docs/06-security-specification.md）。
+# 公開証明書は *.crt / *.cer、公開鍵は *.pub で置く（追跡してよい）。*.pem は秘密鍵も入りうるため一律に除外する。
+# 範囲は scripts/check-secret-files.sh の検出と揃える（scripts/testdata/ の同じ一覧で両方を検証する）。
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+credentials.json
+serviceAccountKey.json
 
 # OS / エディタ
 .DS_Store
