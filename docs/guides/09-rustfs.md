@@ -69,7 +69,7 @@ docker exec -it infra-rustfs sh -c '
 ホスト PC の AWS CLI からも使える（認証は `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`）:
 
 ```bash
-export AWS_ACCESS_KEY_ID=rustfsadmin AWS_SECRET_ACCESS_KEY=rustfspass AWS_REGION=us-east-1
+export AWS_ACCESS_KEY_ID=rustfsadmin AWS_SECRET_ACCESS_KEY=rustfspass AWS_DEFAULT_REGION=us-east-1
 aws --endpoint-url http://localhost:9000 s3 mb s3://my-bucket
 echo "hello" > hello.txt
 aws --endpoint-url http://localhost:9000 s3 cp hello.txt s3://my-bucket/

@@ -52,7 +52,8 @@ docker compose -f monitoring/grafana/compose.yaml up grafana   # 単独
 起動後、ログインして以下を試す:
 
 1. **Explore**（左メニュー）→ データソース `Prometheus` を選び `up` を実行 → メトリクスが見える
-2. **Explore** → `Loki` を選び `{container="infra-..."}` でログ検索
+2. **Explore** → `Loki` を選び `{app="demo"}`（[18 Loki](./18-loki.md) の push 例で送ったログ）や `{job="fluentd"}`（[20 Fluentd](./20-fluentd.md) 経由のログ）で検索
+   - コンテナのログは自動では集まらない。Loki に届くのは、push API で送ったログと、Fluentd のログドライバを設定したコンテナのログだけ
 3. **Dashboards > New** → パネルを追加し PromQL/LogQL でグラフ作成
 
 自動登録されるデータソース（`datasource.yml`）:

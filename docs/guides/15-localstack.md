@@ -47,7 +47,11 @@ docker compose -f emulators/localstack/compose.yaml up localstack   # 単独
 
 ## 5. 使用例（CLI / aws cli）
 
+ホストの AWS CLI にはダミーの認証情報とリージョンを渡す（`~/.aws` が無い環境でも動き、本物の認証情報を使わせない）:
+
 ```bash
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
+
 # S3
 aws --endpoint-url http://localhost:4566 s3 mb s3://my-bucket
 aws --endpoint-url http://localhost:4566 s3 ls
