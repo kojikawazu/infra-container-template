@@ -83,7 +83,9 @@ const pool = await sql.connect({
   options: { trustServerCertificate: true }, // 開発用に自己署名証明書を信頼
 });
 
-await pool.query`CREATE TABLE IF NOT EXISTS users (id INT IDENTITY PRIMARY KEY, name NVARCHAR(100))`;
+// T-SQL に CREATE TABLE IF NOT EXISTS は無い。OBJECT_ID で存在を確かめてから作る
+await pool.query`IF OBJECT_ID(N'dbo.users', N'U') IS NULL CREATE TABLE dbo.users (id INT IDENTITY PRIMARY KEY, name NVARCHAR(100))`;
+await pool.query`INSERT INTO dbo.users (name) VALUES (N'Alice')`;
 const result = await pool.request().query("SELECT id, name FROM users");
 console.log(result.recordset);
 await pool.close();

@@ -69,7 +69,7 @@ rate(http_requests_total[5m])   # 直近5分のリクエストレート
 アプリ側は **`/metrics` エンドポイントを公開**し、Prometheus に scrape させる（プル型）。
 
 ```bash
-npm install prom-client
+npm install express prom-client
 ```
 
 ```ts

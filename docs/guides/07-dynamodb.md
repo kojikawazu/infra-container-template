@@ -50,7 +50,11 @@ docker compose -f databases/dynamodb/compose.yaml up dynamodb   # 単独
 
 ## 5. 使用例（CLI / aws cli）
 
+`.env` の値はシェルには export されない。ホストの AWS CLI にはダミーの認証情報とリージョンを渡す（`~/.aws` の本物の認証情報を使わせないためにも明示する）:
+
 ```bash
+export AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=ap-northeast-1
+
 # テーブル作成（--endpoint-url が肝）
 aws dynamodb create-table --endpoint-url http://localhost:8000 \
   --table-name users --attribute-definitions AttributeName=id,AttributeType=S \

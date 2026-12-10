@@ -62,10 +62,11 @@ docker compose -f monitoring/loki/compose.yaml up loki   # 単独
 # 準備確認
 curl http://localhost:3100/ready          # "ready" が返れば受付可能
 
-# ログを1件 push（タイムスタンプはナノ秒文字列）
+# ログを1件 push（タイムスタンプはナノ秒の文字列。秒に 0 を 9 桁付ける。
+# `date +%s%N` は古い macOS の date が %N を解釈せず "N" を出すため使わない）
 curl -X POST http://localhost:3100/loki/api/v1/push \
   -H 'Content-Type: application/json' \
-  -d '{"streams":[{"stream":{"app":"demo"},"values":[["'$(date +%s%N)'","hello loki"]]}]}'
+  -d '{"streams":[{"stream":{"app":"demo"},"values":[["'"$(date +%s)000000000"'","hello loki"]]}]}'
 
 # クエリ（LogQL）
 curl -G http://localhost:3100/loki/api/v1/query_range \

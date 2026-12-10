@@ -79,6 +79,23 @@
 
 > 実行時の疎通（Fluentd → Loki へのログ到達、k6 → Prometheus への remote write 到達）は Docker デーモンが必要なため本スクリプトの対象外。手順は各ガイド（[20 Fluentd](guides/20-fluentd.md) / [21 k6](guides/21-k6.md)）の「使用例」で確認する。
 
+### 学習ガイドの主要な実行例（smoke test・手動）
+
+ガイドの「使用例」「アプリへの実装」を変更したら、該当する行を実際のコンテナで確かめる（Docker デーモンが必要なため CI では実行しない）。前提: `.env` が無くても compose の既定値で起動する。ホストの AWS CLI の例は `~/.aws` に依存しないことを確かめるため、`AWS_CONFIG_FILE=/nonexistent AWS_SHARED_CREDENTIALS_FILE=/nonexistent` の環境でも実行する。
+
+| ガイド | 起動 | 実行する例 | 期待する結果 |
+|------|------|-----------|-------------|
+| [04 MSSQL](guides/04-mssql.md) | `docker compose --profile mssql up -d mssql` | 「アプリへの実装」の `IF OBJECT_ID(...) IS NULL CREATE TABLE` を `sqlcmd -d appdb` で 2 回実行し、INSERT / SELECT | 2 回ともエラーにならない（冪等）。SELECT で行が返る。`CREATE TABLE IF NOT EXISTS` は `Msg 156` になる（T-SQL に無い構文） |
+| [07 DynamoDB](guides/07-dynamodb.md) | `docker compose --profile dynamodb up -d dynamodb` | 「使用例」の `export AWS_...` → create-table / put-item / scan | scan の Count が 1。`export` なしでは `NoRegion` で失敗する |
+| [09 RustFS](guides/09-rustfs.md) | `docker compose --profile rustfs up -d` | 「ホスト PC の AWS CLI」の `export AWS_...` → `s3 mb` / `cp` / `ls` | `ls` にアップロードしたファイルが出る |
+| [15 LocalStack](guides/15-localstack.md) | `docker compose --profile localstack up -d` | 「使用例」の `export AWS_...` → `s3 mb` / `s3 ls` / `sqs create-queue` | バケットとキュー URL が返る。`export` なしでは `NoCredentials` で失敗する |
+| [16 Prometheus](guides/16-prometheus.md) | （アプリ側のみ） | 空のディレクトリで `npm install express prom-client` → ガイドのコードを実行し `curl localhost:8080/metrics` | `app_requests_total` が出る |
+| [18 Loki](guides/18-loki.md) | `docker compose --profile loki up -d` | `curl /ready` が `ready` になってから「使用例」の push → query_range | push が HTTP 204、query で `hello loki` が返る。タイムスタンプ末尾が `N`（古い macOS の `date +%s%N`）だと HTTP 400 |
+| [17 Grafana](guides/17-grafana.md) | `docker compose --profile logging up -d` | 18 Loki の push 後、Explore（または `/api/ds/query`）で `{app="demo"}` | 1 件以上ヒットする |
+| [19 Tempo](guides/19-tempo.md) | `docker compose --profile tempo up -d` | OTLP/HTTP（`:4318/v1/traces`）でスパンを 1 件送り、`/api/traces/<TraceID>` で取得 | 送ったスパンが返る（サービスグラフは metrics-generator 未構成のため対象外） |
+
+> 導入時（#19）に上記をすべて実行し、期待どおりであることを確認した（macOS 27 / Docker 29.1.3 / AWS CLI 2.37.10）。片付けは `docker compose --profile all down`（ボリュームは残る。消すなら `down -v`）。
+
 ## カバレッジ目標
 
 - ルート `compose.yaml` が `include` する全 compose ファイルが `config` で解決できること（100%）。

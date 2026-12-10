@@ -54,7 +54,8 @@ docker compose -f monitoring/tempo/compose.yaml up tempo   # 単独
 curl http://localhost:3200/ready          # "ready" が返れば受付可能
 ```
 
-> トレースの送信はアプリ側の OpenTelemetry SDK で行う（下記）。送ったトレースは Grafana の Explore（Tempo）で TraceID 検索・サービスグラフ表示できる。
+> トレースの送信はアプリ側の OpenTelemetry SDK で行う（下記）。送ったトレースは Grafana の Explore（Tempo）で TraceID 検索・スパンの表示ができる。
+> サービスグラフ（サービス間の呼び出し関係図）は、Tempo の metrics-generator でメトリクスを生成して Prometheus へ送る構成が必要で、本テンプレでは構成していない。
 
 ## 6. アプリへの実装（TypeScript / Node.js）
 
