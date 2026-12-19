@@ -1,0 +1,18 @@
+# 依存の更新を Dependabot に任せる。手で一括置換すると、次の非推奨化（Node 20 → 24 など）でまた手作業になる。
+# 対象は `uses:` だけ。`run:` の中で固定しているツールの版は検出されないため、手で上げる。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    # アクションごとに PR が分かれると、マージのたびに CI が走るため 1 本にまとめる。
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: chore(ci)
